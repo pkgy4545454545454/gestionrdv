@@ -1,0 +1,156 @@
+{
+  "design_system": {
+    "identity": {
+      "name": "SalesFlow Pro",
+      "archetype": "The Performance Pro (Swiss & High-Contrast)",
+      "vibe": "Professional, Efficient, Trustworthy, Modern",
+      "inspiration": "Salonkee.ch (Clean, White, Functional) + WhatsApp (List Density)",
+      "theme_strategy": "Light Mode Primary (Professional SaaS Standard)"
+    },
+    "typography": {
+      "font_family": {
+        "headings": "Manrope, sans-serif",
+        "body": "Inter, sans-serif",
+        "mono": "JetBrains Mono, monospace"
+      },
+      "scale": {
+        "h1": "text-4xl font-bold tracking-tight lg:text-5xl",
+        "h2": "text-3xl font-semibold tracking-tight",
+        "h3": "text-2xl font-semibold tracking-tight",
+        "p": "text-base leading-7 text-slate-600",
+        "small": "text-sm font-medium leading-none"
+      }
+    },
+    "colors": {
+      "palette": {
+        "primary": {
+          "DEFAULT": "#2563EB",
+          "foreground": "#FFFFFF",
+          "hover": "#1D4ED8",
+          "description": "Royal Blue for primary actions and brand identity"
+        },
+        "secondary": {
+          "DEFAULT": "#10B981",
+          "foreground": "#FFFFFF",
+          "description": "Emerald Green for success states and the 'Green Dot' indicator"
+        },
+        "background": {
+          "DEFAULT": "#FFFFFF",
+          "subtle": "#F8FAFC",
+          "canvas": "#F1F5F9"
+        },
+        "text": {
+          "primary": "#0F172A",
+          "secondary": "#64748B",
+          "muted": "#94A3B8"
+        },
+        "border": {
+          "DEFAULT": "#E2E8F0",
+          "subtle": "#F1F5F9"
+        }
+      },
+      "gradients": {
+        "primary_subtle": "bg-gradient-to-br from-blue-50 to-white",
+        "success_glow": "box-shadow: 0 0 10px rgba(16, 185, 129, 0.5)"
+      }
+    },
+    "layout": {
+      "spacing": {
+        "container_padding": "p-6 md:p-8 lg:p-12",
+        "section_gap": "gap-8",
+        "component_gap": "gap-4"
+      },
+      "grid_system": {
+        "dashboard": "grid grid-cols-1 md:grid-cols-12 gap-6",
+        "card_grid": "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+      },
+      "sidebar": {
+        "width": "w-64",
+        "style": "fixed left-0 top-0 h-full border-r border-slate-200 bg-white z-30 hidden lg:block",
+        "mobile_trigger": "lg:hidden"
+      }
+    },
+    "components": {
+      "buttons": {
+        "primary": "bg-blue-600 hover:bg-blue-700 text-white shadow-sm rounded-md px-4 py-2 transition-all",
+        "secondary": "bg-white border border-slate-200 hover:bg-slate-50 text-slate-900 shadow-sm rounded-md px-4 py-2 transition-all",
+        "ghost": "hover:bg-slate-100 text-slate-700 rounded-md px-4 py-2 transition-all"
+      },
+      "cards": {
+        "base": "bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow duration-200",
+        "interactive": "cursor-pointer hover:border-blue-200 hover:ring-1 hover:ring-blue-200 transition-all"
+      },
+      "inputs": {
+        "base": "flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+      },
+      "whatsapp_list_item": {
+        "container": "flex items-center gap-4 p-4 hover:bg-slate-50 transition-colors border-b border-slate-100 cursor-pointer group",
+        "avatar": "h-12 w-12 rounded-full bg-slate-200 flex-shrink-0 overflow-hidden relative",
+        "content": "flex-1 min-w-0",
+        "title": "text-sm font-semibold text-slate-900 truncate",
+        "subtitle": "text-sm text-slate-500 truncate group-hover:text-slate-700",
+        "meta": "text-xs text-slate-400 whitespace-nowrap"
+      }
+    },
+    "visual_enhancers": {
+      "green_dot_animation": {
+        "css_class": "relative flex h-3 w-3",
+        "inner": "animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75",
+        "outer": "relative inline-flex rounded-full h-3 w-3 bg-emerald-500"
+      },
+      "glassmorphism": {
+        "header": "bg-white/80 backdrop-blur-md border-b border-slate-200/50 sticky top-0 z-20"
+      },
+      "shadows": {
+        "soft": "shadow-[0_2px_8px_rgba(0,0,0,0.04)]",
+        "hover": "shadow-[0_8px_24px_rgba(0,0,0,0.08)]"
+      }
+    },
+    "assets": {
+      "images": {
+        "salesperson_male": "https://images.unsplash.com/photo-1590496552566-41aca09db352?crop=entropy&cs=srgb&fm=jpg&q=85",
+        "salesperson_female": "https://images.unsplash.com/photo-1736939666660-d4c776e0532c?crop=entropy&cs=srgb&fm=jpg&q=85",
+        "team_meeting": "https://images.unsplash.com/photo-1760611656007-f767a8082758?crop=entropy&cs=srgb&fm=jpg&q=85",
+        "office_environment": "https://images.unsplash.com/photo-1758873268364-15bef4162221?crop=entropy&cs=srgb&fm=jpg&q=85"
+      },
+      "icons": {
+        "library": "lucide-react",
+        "style": "stroke-width={1.5} className='w-5 h-5'"
+      }
+    }
+  },
+  "implementation_guide": {
+    "file_structure_rules": {
+      "components": "Use /app/frontend/src/components/ui/ for all shadcn components. Create custom domain components in /app/frontend/src/components/domain/",
+      "pages": "Place page components in /app/frontend/src/pages/",
+      "layouts": "Create a MainLayout.js in /app/frontend/src/layouts/ that includes the Sidebar and Header"
+    },
+    "critical_instructions": [
+      "DO NOT use gradients for backgrounds. Keep it clean white/gray.",
+      "Implement the 'Green Dot' animation for all 'New' or 'Active' states.",
+      "Use the 'WhatsApp List Item' style for: Client Lists, Message Threads, and Appointment Lists.",
+      "Ensure the Sidebar is collapsible on mobile (use Sheet component from shadcn).",
+      "Filters (Day/Week/Month) must be in the top-right of the dashboard header.",
+      "Use 'Manrope' font for all headings. Import it via Google Fonts in index.css.",
+      "All interactive elements must have data-testid attributes."
+    ],
+    "universal_guidelines": [
+      "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients",
+      "Don't make generic centered layouts, simplistic gradients, and uniform styling.",
+      "Create depth through layered design elements with z-index hierarchy",
+      "Use glass-morphism effects with backdrop filters (12-24px blur)",
+      "You MUST NOT apply universal transition. Eg: transition: all. This results in breaking transforms. Always add transitions for specific interactive elements like button, input excluding transforms",
+      "You MUST NOT center align the app container, ie do not add .App { text-align: center; } in the css file. This disrupts the human natural reading flow of text",
+      "Always use modern button styles like pill-shaped, or sharp button with interaction animations & color relevant to the app style",
+      "NEVER: use AI assistant Emoji characters like 🤖🧠💭💡🔮 etc for icons.",
+      "Every interaction needs micro-animations - hover states, transitions, parallax effects, and entrance animations. Static = dead.",
+      "Use 2-3x more spacing than feels comfortable. Cramped designs look cheap.",
+      "Subtle grain textures, noise overlays, custom cursors, selection states, and loading animations: separates good from extraordinary.",
+      "Main agent relies on these image URLs. Missing categories (especially sponsor logos) = main agent will use placeholder text which is FORBIDDEN",
+      "Prioritize using pre-existing components from src/components/ui when applicable",
+      "Components MUST use named exports (export const ComponentName = ...)",
+      "Pages MUST use default exports (export default function PageName() {...})",
+      "Use sonner for toasts"
+    ]
+  }
+}
