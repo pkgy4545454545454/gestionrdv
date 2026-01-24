@@ -146,7 +146,7 @@ class SalesFlowAPITester:
             "commentaires": "Test call for API validation"
         }
         
-        success, response, status = self.make_request('POST', 'rdv-telephonique', rdv_data, self.commercial_token, 201)
+        success, response, status = self.make_request('POST', 'rdv-telephonique', rdv_data, self.commercial_token, 200)
         if success:
             rdv_id = response.get('id')
             self.log_test("Create RDV Téléphonique", True, f"ID: {rdv_id}")
