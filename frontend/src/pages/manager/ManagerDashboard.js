@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
-import { MainLayout } from '../layouts/MainLayout';
+import { useAuth } from '../../context/AuthContext';
+import { MainLayout } from '../../layouts/MainLayout';
 import {
   Users, Calendar, TrendingUp, UserPlus, ClipboardList, MessageSquare,
   ArrowRight, CheckCircle, Clock, AlertCircle
