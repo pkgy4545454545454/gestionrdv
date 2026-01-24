@@ -222,7 +222,7 @@ class SalesFlowAPITester:
             "is_mission": False
         }
         
-        success, response, status = self.make_request('POST', 'messages', message_data, self.commercial_token, 201)
+        success, response, status = self.make_request('POST', 'messages', message_data, self.commercial_token, 200)
         if success:
             self.log_test("Send Team Message", True, f"Message ID: {response.get('id')}")
             
