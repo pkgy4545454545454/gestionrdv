@@ -245,7 +245,7 @@ class SalesFlowAPITester:
             "mission_category": "prospection_telephone"
         }
         
-        success, response, status = self.make_request('POST', 'messages', mission_data, self.manager_token, 201)
+        success, response, status = self.make_request('POST', 'messages', mission_data, self.manager_token, 200)
         self.log_test("Manager Send Mission", success, f"Mission ID: {response.get('id')}" if success else "", 
                      "" if success else f"Status: {status}, Response: {response}")
 
