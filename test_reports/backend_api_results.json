@@ -1,0 +1,126 @@
+{
+  "timestamp": "2026-01-24T14:33:11.892409",
+  "total_tests": 15,
+  "passed_tests": 10,
+  "failed_tests": 5,
+  "success_rate": 66.66666666666666,
+  "test_details": [
+    {
+      "name": "Manager Login",
+      "success": true,
+      "details": "Logged in as Jean",
+      "error": ""
+    },
+    {
+      "name": "Commercial Login",
+      "success": true,
+      "details": "Logged in as Marie",
+      "error": ""
+    },
+    {
+      "name": "User Registration",
+      "success": true,
+      "details": "Email: test_143307@test.com",
+      "error": ""
+    },
+    {
+      "name": "Get Current User",
+      "success": true,
+      "details": "User: Marie",
+      "error": ""
+    },
+    {
+      "name": "Create RDV T\u00e9l\u00e9phonique",
+      "success": false,
+      "details": "",
+      "error": "Status: 200, Response: {'id': '60e686da-7e07-47c6-ba03-16b54927eca9', 'user_id': 'c3a03f4d-385c-49cf-aa65-3127de196883', 'date': '2026-01-24', 'heure': '14:00', 'produit_service': 'Standard', 'domaine_activite': 'Informatique', 'nom_entreprise': 'Test Company SA', 'personne_contact': 'Jean Dupont', 'adresse': 'Rue de Test 123, Geneva', 'numero': '+41123456789', 'rdv_pris': False, 'date_rdv_etablie': None, 'commentaires': 'Test call for API validation', 'status': 'pending', 'suggested_to': None, 'created_at': '2026-01-24T14:33:08.141628+00:00'}"
+    },
+    {
+      "name": "Create RDV Client",
+      "success": false,
+      "details": "",
+      "error": "Status: 200, Response: {'id': 'a5d9d5a9-c2b8-4432-82b7-0e41cae78597', 'user_id': 'c3a03f4d-385c-49cf-aa65-3127de196883', 'date_rdv': '2026-01-25', 'heure_rdv': '10:00', 'produit_service': 'Standard', 'domaine_activite': 'Restauration', 'nom_entreprise': 'Restaurant Test', 'personne_contact': 'Marie Martin', 'adresse': 'Avenue Test 456, Lausanne', 'numero': '+41987654321', 'conclu': False, 'commentaires': 'Initial client meeting scheduled', 'status': 'pending', 'suggested_to': None, 'suggested_by': None, 'montant': None, 'created_at': '2026-01-24T14:33:08.332930+00:00'}"
+    },
+    {
+      "name": "Send Team Message",
+      "success": false,
+      "details": "",
+      "error": "Status: 200, Response: {'id': '9e908fe8-bb98-4f1d-a9e5-6ba787e6822d', 'sender_id': 'c3a03f4d-385c-49cf-aa65-3127de196883', 'sender_name': 'Marie Martin', 'group_type': 'equipe', 'recipient_id': None, 'content': 'Test message from API testing', 'is_mission': False, 'mission_accepted': None, 'mission_category': None, 'read_by': [], 'created_at': '2026-01-24T14:33:08.638752+00:00'}"
+    },
+    {
+      "name": "Manager Send Mission",
+      "success": false,
+      "details": "",
+      "error": "Status: 200, Response: {'id': '175720f2-927a-463f-8316-3486839f0f6d', 'sender_id': '4b982159-55a3-456a-93d2-134edd84e066', 'sender_name': 'Jean Dupont', 'group_type': 'manager', 'recipient_id': None, 'content': \"Pouvez-vous prospecter aujourd'hui par t\u00e9l\u00e9phone ?\", 'is_mission': True, 'mission_accepted': None, 'mission_category': 'prospection_telephone', 'read_by': [], 'created_at': '2026-01-24T14:33:09.175151+00:00'}"
+    },
+    {
+      "name": "Get Performances",
+      "success": true,
+      "details": "RDV Tel: 1",
+      "error": ""
+    },
+    {
+      "name": "Dashboard Stats",
+      "success": true,
+      "details": "Today RDV: 0",
+      "error": ""
+    },
+    {
+      "name": "Get Products/Services",
+      "success": true,
+      "details": "Count: 4",
+      "error": ""
+    },
+    {
+      "name": "Get Activity Domains",
+      "success": true,
+      "details": "Count: 13",
+      "error": ""
+    },
+    {
+      "name": "Get Mission Templates",
+      "success": false,
+      "details": "",
+      "error": "Status: 403"
+    },
+    {
+      "name": "Get Pending Users",
+      "success": true,
+      "details": "Pending: 1",
+      "error": ""
+    },
+    {
+      "name": "Get All Performances",
+      "success": true,
+      "details": "Users: 1",
+      "error": ""
+    }
+  ],
+  "failed_details": [
+    {
+      "name": "Create RDV T\u00e9l\u00e9phonique",
+      "error": "Status: 200, Response: {'id': '60e686da-7e07-47c6-ba03-16b54927eca9', 'user_id': 'c3a03f4d-385c-49cf-aa65-3127de196883', 'date': '2026-01-24', 'heure': '14:00', 'produit_service': 'Standard', 'domaine_activite': 'Informatique', 'nom_entreprise': 'Test Company SA', 'personne_contact': 'Jean Dupont', 'adresse': 'Rue de Test 123, Geneva', 'numero': '+41123456789', 'rdv_pris': False, 'date_rdv_etablie': None, 'commentaires': 'Test call for API validation', 'status': 'pending', 'suggested_to': None, 'created_at': '2026-01-24T14:33:08.141628+00:00'}",
+      "details": ""
+    },
+    {
+      "name": "Create RDV Client",
+      "error": "Status: 200, Response: {'id': 'a5d9d5a9-c2b8-4432-82b7-0e41cae78597', 'user_id': 'c3a03f4d-385c-49cf-aa65-3127de196883', 'date_rdv': '2026-01-25', 'heure_rdv': '10:00', 'produit_service': 'Standard', 'domaine_activite': 'Restauration', 'nom_entreprise': 'Restaurant Test', 'personne_contact': 'Marie Martin', 'adresse': 'Avenue Test 456, Lausanne', 'numero': '+41987654321', 'conclu': False, 'commentaires': 'Initial client meeting scheduled', 'status': 'pending', 'suggested_to': None, 'suggested_by': None, 'montant': None, 'created_at': '2026-01-24T14:33:08.332930+00:00'}",
+      "details": ""
+    },
+    {
+      "name": "Send Team Message",
+      "error": "Status: 200, Response: {'id': '9e908fe8-bb98-4f1d-a9e5-6ba787e6822d', 'sender_id': 'c3a03f4d-385c-49cf-aa65-3127de196883', 'sender_name': 'Marie Martin', 'group_type': 'equipe', 'recipient_id': None, 'content': 'Test message from API testing', 'is_mission': False, 'mission_accepted': None, 'mission_category': None, 'read_by': [], 'created_at': '2026-01-24T14:33:08.638752+00:00'}",
+      "details": ""
+    },
+    {
+      "name": "Manager Send Mission",
+      "error": "Status: 200, Response: {'id': '175720f2-927a-463f-8316-3486839f0f6d', 'sender_id': '4b982159-55a3-456a-93d2-134edd84e066', 'sender_name': 'Jean Dupont', 'group_type': 'manager', 'recipient_id': None, 'content': \"Pouvez-vous prospecter aujourd'hui par t\u00e9l\u00e9phone ?\", 'is_mission': True, 'mission_accepted': None, 'mission_category': 'prospection_telephone', 'read_by': [], 'created_at': '2026-01-24T14:33:09.175151+00:00'}",
+      "details": ""
+    },
+    {
+      "name": "Get Mission Templates",
+      "error": "Status: 403",
+      "details": ""
+    }
+  ]
+}
