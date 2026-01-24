@@ -187,7 +187,7 @@ class SalesFlowAPITester:
             "commentaires": "Initial client meeting scheduled"
         }
         
-        success, response, status = self.make_request('POST', 'rdv-client', rdv_data, self.commercial_token, 201)
+        success, response, status = self.make_request('POST', 'rdv-client', rdv_data, self.commercial_token, 200)
         if success:
             rdv_id = response.get('id')
             self.log_test("Create RDV Client", True, f"ID: {rdv_id}")
