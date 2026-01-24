@@ -1,15 +1,18 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Query
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field, ConfigDict, EmailStr
+from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+import jwt
+from passlib.context import CryptContext
+import base64
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,52 +22,1160 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# JWT Config
+JWT_SECRET = os.environ.get('JWT_SECRET', 'salesflow_secret_key')
+JWT_ALGORITHM = "HS256"
+JWT_EXPIRATION_HOURS = 24
 
-# Create a router with the /api prefix
+# Password hashing
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+# Create the main app
+app = FastAPI(title="SalesFlow Pro API")
 api_router = APIRouter(prefix="/api")
+security = HTTPBearer()
 
+# Configure logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+# ==================== MODELS ====================
+
+class UserBase(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    email: str
+    nom: str
+    prenom: str
+    telephone: str
+    adresse: str
+    date_naissance: Optional[str] = None
+    permis_sejour: Optional[str] = None
+    compte_bancaire: Optional[str] = None
+    date_entree: Optional[str] = None
+    poste: str = "commercial"  # commercial or manager
+    type_contrat: str = "CDI"  # Freelance, CDI, CDD
+    code_connexion: Optional[str] = None
+    is_validated: bool = False
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class UserCreate(BaseModel):
+    email: str
+    nom: str
+    prenom: str
+    telephone: str
+    adresse: str
+    date_naissance: Optional[str] = None
+    permis_sejour: Optional[str] = None
+    compte_bancaire: Optional[str] = None
+    date_entree: Optional[str] = None
+    poste: str = "commercial"
+    type_contrat: str = "CDI"
+    code_connexion: str
+
+class UserLogin(BaseModel):
+    email: str
+    code_connexion: str
+
+class UserResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    email: str
+    nom: str
+    prenom: str
+    telephone: str
+    adresse: str
+    poste: str
+    type_contrat: str
+    is_validated: bool
+    date_entree: Optional[str] = None
+
+# RDV Téléphonique
+class RdvTelephonique(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    user_id: str
+    date: str
+    heure: str
+    produit_service: str
+    domaine_activite: str
+    nom_entreprise: str
+    personne_contact: str
+    adresse: str
+    numero: str
+    rdv_pris: bool = False
+    date_rdv_etablie: Optional[str] = None
+    commentaires: str = ""
+    status: str = "pending"  # pending, completed, cancelled, suggested
+    suggested_to: Optional[List[str]] = None
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class RdvTelephoniqueCreate(BaseModel):
+    date: str
+    heure: str
+    produit_service: str
+    domaine_activite: str
+    nom_entreprise: str
+    personne_contact: str
+    adresse: str
+    numero: str
+    rdv_pris: bool = False
+    date_rdv_etablie: Optional[str] = None
+    commentaires: str = ""
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+# RDV Client
+class RdvClient(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    date_rdv: str
+    heure_rdv: str
+    produit_service: str
+    domaine_activite: str
+    nom_entreprise: str
+    personne_contact: str
+    adresse: str
+    numero: str
+    conclu: bool = False
+    commentaires: str = ""
+    status: str = "pending"  # pending, completed, cancelled, suggested
+    suggested_to: Optional[List[str]] = None
+    suggested_by: Optional[str] = None
+    montant: Optional[float] = None
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+class RdvClientCreate(BaseModel):
+    date_rdv: str
+    heure_rdv: str
+    produit_service: str
+    domaine_activite: str
+    nom_entreprise: str
+    personne_contact: str
+    adresse: str
+    numero: str
+    conclu: bool = False
+    commentaires: str = ""
+    montant: Optional[float] = None
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+# Objectifs
+class Objectif(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    type: str  # journalier or mensuel
+    date: str
+    objectif_ventes: int = 0
+    objectif_rdv: int = 0
+    realise_ventes: int = 0
+    realise_rdv: int = 0
+    atteint: bool = False
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class ObjectifCreate(BaseModel):
+    type: str
+    date: str
+    objectif_ventes: int = 0
+    objectif_rdv: int = 0
+
+# Compte Rendu
+class CompteRendu(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    date: str
+    contenu: str
+    rdv_effectues: int = 0
+    rdv_conclus: int = 0
+    difficultes: str = ""
+    reussites: str = ""
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class CompteRenduCreate(BaseModel):
+    date: str
+    contenu: str
+    rdv_effectues: int = 0
+    rdv_conclus: int = 0
+    difficultes: str = ""
+    reussites: str = ""
+
+# Message
+class Message(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    sender_id: str
+    sender_name: str
+    group_type: str  # equipe, manager, private
+    recipient_id: Optional[str] = None
+    content: str
+    is_mission: bool = False
+    mission_accepted: Optional[bool] = None
+    mission_category: Optional[str] = None
+    read_by: List[str] = Field(default_factory=list)
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class MessageCreate(BaseModel):
+    group_type: str
+    recipient_id: Optional[str] = None
+    content: str
+    is_mission: bool = False
+    mission_category: Optional[str] = None
+
+# Suggestion RDV
+class Suggestion(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    rdv_id: str
+    rdv_type: str  # telephonique or client
+    from_user_id: str
+    from_user_name: str
+    to_user_ids: List[str]
+    nom_entreprise: str
+    lieu: str
+    date_heure: str
+    accepted_by: Optional[str] = None
+    status: str = "pending"  # pending, accepted, declined
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class SuggestionCreate(BaseModel):
+    rdv_id: str
+    rdv_type: str
+    to_user_ids: List[str]
+
+# Document
+class Document(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: Optional[str] = None  # None = all users
+    category: str  # contrat, fiche_salariale, document_interne
+    title: str
+    filename: str
+    content: str  # base64 encoded
+    uploaded_by: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+# Formation
+class Formation(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    category: str  # prestations, techniques_vente, gestion_application
+    title: str
+    description: str
+    content_type: str  # fiche, brochure, video
+    content_url: Optional[str] = None
+    content: Optional[str] = None
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class FormationCreate(BaseModel):
+    category: str
+    title: str
+    description: str
+    content_type: str
+    content_url: Optional[str] = None
+
+# Client Potentiel
+class ClientPotentiel(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    nom_entreprise: str
+    domaine_activite: str
+    personne_contact: str
+    adresse: str
+    telephone: str
+    email: Optional[str] = None
+    notes: str = ""
+    added_by: str
+    shared_with: List[str] = Field(default_factory=list)
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+class ClientPotentielCreate(BaseModel):
+    nom_entreprise: str
+    domaine_activite: str
+    personne_contact: str
+    adresse: str
+    telephone: str
+    email: Optional[str] = None
+    notes: str = ""
+
+# Notification
+class Notification(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    type: str  # suggestion, message, mission, formation, rdv
+    title: str
+    content: str
+    read: bool = False
+    link: Optional[str] = None
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+# ==================== AUTH HELPERS ====================
+
+def create_token(user_id: str, poste: str) -> str:
+    expiration = datetime.now(timezone.utc) + timedelta(hours=JWT_EXPIRATION_HOURS)
+    payload = {"user_id": user_id, "poste": poste, "exp": expiration}
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    try:
+        payload = jwt.decode(credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expiré")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Token invalide")
+
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    return pwd_context.verify(plain_password, hashed_password)
+
+# ==================== AUTH ROUTES ====================
+
+@api_router.post("/auth/register")
+async def register(user: UserCreate):
+    existing = await db.users.find_one({"email": user.email}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email déjà utilisé")
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    user_dict = user.model_dump()
+    user_dict["id"] = str(uuid.uuid4())
+    user_dict["code_connexion"] = hash_password(user.code_connexion)
+    user_dict["is_validated"] = False
+    user_dict["created_at"] = datetime.now(timezone.utc).isoformat()
     
-    return status_checks
+    await db.users.insert_one(user_dict)
+    
+    # Create notification for managers
+    managers = await db.users.find({"poste": "manager", "is_validated": True}, {"_id": 0}).to_list(100)
+    for manager in managers:
+        notif = {
+            "id": str(uuid.uuid4()),
+            "user_id": manager["id"],
+            "type": "inscription",
+            "title": "Nouvelle inscription",
+            "content": f"{user.prenom} {user.nom} demande à rejoindre l'équipe comme {user.poste}",
+            "read": False,
+            "link": "/manager/inscriptions",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notif)
+    
+    return {"message": "Inscription envoyée, en attente de validation"}
+
+@api_router.post("/auth/login")
+async def login(credentials: UserLogin):
+    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=401, detail="Email ou code incorrect")
+    
+    if not verify_password(credentials.code_connexion, user["code_connexion"]):
+        raise HTTPException(status_code=401, detail="Email ou code incorrect")
+    
+    if not user.get("is_validated", False):
+        raise HTTPException(status_code=403, detail="Compte en attente de validation")
+    
+    token = create_token(user["id"], user["poste"])
+    return {
+        "token": token,
+        "user": {
+            "id": user["id"],
+            "email": user["email"],
+            "nom": user["nom"],
+            "prenom": user["prenom"],
+            "poste": user["poste"],
+            "telephone": user["telephone"]
+        }
+    }
+
+@api_router.get("/auth/me")
+async def get_current_user(payload: dict = Depends(verify_token)):
+    user = await db.users.find_one({"id": payload["user_id"]}, {"_id": 0, "code_connexion": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
+    return user
+
+# ==================== USERS ROUTES ====================
+
+@api_router.get("/users")
+async def get_users(payload: dict = Depends(verify_token)):
+    users = await db.users.find({"is_validated": True}, {"_id": 0, "code_connexion": 0}).to_list(1000)
+    return users
+
+@api_router.get("/users/commerciaux")
+async def get_commerciaux(payload: dict = Depends(verify_token)):
+    users = await db.users.find({"poste": "commercial", "is_validated": True}, {"_id": 0, "code_connexion": 0}).to_list(1000)
+    return users
+
+@api_router.get("/users/pending")
+async def get_pending_users(payload: dict = Depends(verify_token)):
+    if payload["poste"] != "manager":
+        raise HTTPException(status_code=403, detail="Accès réservé aux managers")
+    users = await db.users.find({"is_validated": False}, {"_id": 0, "code_connexion": 0}).to_list(1000)
+    return users
+
+@api_router.post("/users/{user_id}/validate")
+async def validate_user(user_id: str, payload: dict = Depends(verify_token)):
+    if payload["poste"] != "manager":
+        raise HTTPException(status_code=403, detail="Accès réservé aux managers")
+    
+    result = await db.users.update_one({"id": user_id}, {"$set": {"is_validated": True}})
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
+    
+    # Notify user
+    notif = {
+        "id": str(uuid.uuid4()),
+        "user_id": user_id,
+        "type": "validation",
+        "title": "Compte validé",
+        "content": "Votre compte a été validé. Bienvenue dans l'équipe!",
+        "read": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.notifications.insert_one(notif)
+    
+    return {"message": "Utilisateur validé"}
+
+@api_router.delete("/users/{user_id}")
+async def delete_user(user_id: str, payload: dict = Depends(verify_token)):
+    if payload["poste"] != "manager":
+        raise HTTPException(status_code=403, detail="Accès réservé aux managers")
+    
+    result = await db.users.delete_one({"id": user_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
+    return {"message": "Utilisateur supprimé"}
+
+# ==================== RDV TELEPHONIQUE ROUTES ====================
+
+@api_router.post("/rdv-telephonique")
+async def create_rdv_tel(rdv: RdvTelephoniqueCreate, payload: dict = Depends(verify_token)):
+    rdv_dict = rdv.model_dump()
+    rdv_obj = RdvTelephonique(user_id=payload["user_id"], **rdv_dict)
+    await db.rdv_telephonique.insert_one(rdv_obj.model_dump())
+    return rdv_obj
+
+@api_router.get("/rdv-telephonique")
+async def get_rdv_tel(
+    user_id: Optional[str] = None,
+    date_start: Optional[str] = None,
+    date_end: Optional[str] = None,
+    payload: dict = Depends(verify_token)
+):
+    query = {}
+    if payload["poste"] != "manager" and not user_id:
+        query["user_id"] = payload["user_id"]
+    elif user_id:
+        query["user_id"] = user_id
+    
+    if date_start and date_end:
+        query["date"] = {"$gte": date_start, "$lte": date_end}
+    
+    rdvs = await db.rdv_telephonique.find(query, {"_id": 0}).to_list(1000)
+    return rdvs
+
+@api_router.put("/rdv-telephonique/{rdv_id}")
+async def update_rdv_tel(rdv_id: str, rdv: RdvTelephoniqueCreate, payload: dict = Depends(verify_token)):
+    result = await db.rdv_telephonique.update_one(
+        {"id": rdv_id},
+        {"$set": rdv.model_dump()}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="RDV non trouvé")
+    return {"message": "RDV mis à jour"}
+
+@api_router.delete("/rdv-telephonique/{rdv_id}")
+async def delete_rdv_tel(rdv_id: str, payload: dict = Depends(verify_token)):
+    result = await db.rdv_telephonique.delete_one({"id": rdv_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="RDV non trouvé")
+    return {"message": "RDV supprimé"}
+
+# ==================== RDV CLIENT ROUTES ====================
+
+@api_router.post("/rdv-client")
+async def create_rdv_client(rdv: RdvClientCreate, payload: dict = Depends(verify_token)):
+    rdv_dict = rdv.model_dump()
+    rdv_obj = RdvClient(user_id=payload["user_id"], **rdv_dict)
+    await db.rdv_client.insert_one(rdv_obj.model_dump())
+    return rdv_obj
+
+@api_router.get("/rdv-client")
+async def get_rdv_client(
+    user_id: Optional[str] = None,
+    date_start: Optional[str] = None,
+    date_end: Optional[str] = None,
+    status: Optional[str] = None,
+    payload: dict = Depends(verify_token)
+):
+    query = {}
+    if payload["poste"] != "manager" and not user_id:
+        query["user_id"] = payload["user_id"]
+    elif user_id:
+        query["user_id"] = user_id
+    
+    if date_start and date_end:
+        query["date_rdv"] = {"$gte": date_start, "$lte": date_end}
+    
+    if status:
+        query["status"] = status
+    
+    rdvs = await db.rdv_client.find(query, {"_id": 0}).to_list(1000)
+    return rdvs
+
+@api_router.put("/rdv-client/{rdv_id}")
+async def update_rdv_client(rdv_id: str, rdv: RdvClientCreate, payload: dict = Depends(verify_token)):
+    result = await db.rdv_client.update_one(
+        {"id": rdv_id},
+        {"$set": rdv.model_dump()}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="RDV non trouvé")
+    return {"message": "RDV mis à jour"}
+
+@api_router.delete("/rdv-client/{rdv_id}")
+async def delete_rdv_client(rdv_id: str, payload: dict = Depends(verify_token)):
+    result = await db.rdv_client.delete_one({"id": rdv_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="RDV non trouvé")
+    return {"message": "RDV supprimé"}
+
+# ==================== RDV NON CONCLUS (MANAGER) ====================
+
+@api_router.get("/rdv-non-conclus")
+async def get_rdv_non_conclus(payload: dict = Depends(verify_token)):
+    if payload["poste"] != "manager":
+        raise HTTPException(status_code=403, detail="Accès réservé aux managers")
+    
+    rdv_tel = await db.rdv_telephonique.find({"rdv_pris": False}, {"_id": 0}).to_list(1000)
+    rdv_client = await db.rdv_client.find({"conclu": False}, {"_id": 0}).to_list(1000)
+    
+    return {"rdv_telephonique": rdv_tel, "rdv_client": rdv_client}
+
+# ==================== OBJECTIFS ROUTES ====================
+
+@api_router.post("/objectifs")
+async def create_objectif(obj: ObjectifCreate, payload: dict = Depends(verify_token)):
+    obj_dict = obj.model_dump()
+    obj_data = Objectif(user_id=payload["user_id"], **obj_dict)
+    await db.objectifs.insert_one(obj_data.model_dump())
+    return obj_data
+
+@api_router.get("/objectifs")
+async def get_objectifs(
+    user_id: Optional[str] = None,
+    type: Optional[str] = None,
+    date_start: Optional[str] = None,
+    date_end: Optional[str] = None,
+    payload: dict = Depends(verify_token)
+):
+    query = {}
+    if payload["poste"] != "manager" and not user_id:
+        query["user_id"] = payload["user_id"]
+    elif user_id:
+        query["user_id"] = user_id
+    
+    if type:
+        query["type"] = type
+    
+    if date_start and date_end:
+        query["date"] = {"$gte": date_start, "$lte": date_end}
+    
+    objectifs = await db.objectifs.find(query, {"_id": 0}).to_list(1000)
+    return objectifs
+
+@api_router.put("/objectifs/{obj_id}")
+async def update_objectif(obj_id: str, obj: ObjectifCreate, payload: dict = Depends(verify_token)):
+    update_data = obj.model_dump()
+    # Calculate if objective is met
+    result = await db.objectifs.update_one(
+        {"id": obj_id},
+        {"$set": update_data}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Objectif non trouvé")
+    return {"message": "Objectif mis à jour"}
+
+# ==================== COMPTE RENDU ROUTES ====================
+
+@api_router.post("/comptes-rendus")
+async def create_compte_rendu(cr: CompteRenduCreate, payload: dict = Depends(verify_token)):
+    cr_dict = cr.model_dump()
+    cr_obj = CompteRendu(user_id=payload["user_id"], **cr_dict)
+    await db.comptes_rendus.insert_one(cr_obj.model_dump())
+    
+    # Notify managers
+    managers = await db.users.find({"poste": "manager", "is_validated": True}, {"_id": 0}).to_list(100)
+    user = await db.users.find_one({"id": payload["user_id"]}, {"_id": 0})
+    for manager in managers:
+        notif = {
+            "id": str(uuid.uuid4()),
+            "user_id": manager["id"],
+            "type": "compte_rendu",
+            "title": "Nouveau compte rendu",
+            "content": f"{user['prenom']} {user['nom']} a soumis son compte rendu du {cr.date}",
+            "read": False,
+            "link": "/manager/comptes-rendus",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notif)
+    
+    return cr_obj
+
+@api_router.get("/comptes-rendus")
+async def get_comptes_rendus(
+    user_id: Optional[str] = None,
+    date_start: Optional[str] = None,
+    date_end: Optional[str] = None,
+    payload: dict = Depends(verify_token)
+):
+    query = {}
+    if payload["poste"] != "manager" and not user_id:
+        query["user_id"] = payload["user_id"]
+    elif user_id:
+        query["user_id"] = user_id
+    
+    if date_start and date_end:
+        query["date"] = {"$gte": date_start, "$lte": date_end}
+    
+    crs = await db.comptes_rendus.find(query, {"_id": 0}).to_list(1000)
+    return crs
+
+# ==================== MESSAGES ROUTES ====================
+
+@api_router.post("/messages")
+async def create_message(msg: MessageCreate, payload: dict = Depends(verify_token)):
+    user = await db.users.find_one({"id": payload["user_id"]}, {"_id": 0})
+    
+    # Check permissions for manager group
+    if msg.group_type == "manager" and payload["poste"] != "manager":
+        raise HTTPException(status_code=403, detail="Seul le manager peut envoyer dans ce groupe")
+    
+    msg_obj = Message(
+        sender_id=payload["user_id"],
+        sender_name=f"{user['prenom']} {user['nom']}",
+        **msg.model_dump()
+    )
+    await db.messages.insert_one(msg_obj.model_dump())
+    
+    # Create notifications
+    if msg.group_type == "private" and msg.recipient_id:
+        notif = {
+            "id": str(uuid.uuid4()),
+            "user_id": msg.recipient_id,
+            "type": "message",
+            "title": "Nouveau message",
+            "content": f"{user['prenom']} {user['nom']} vous a envoyé un message",
+            "read": False,
+            "link": "/messagerie",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notif)
+    elif msg.group_type in ["equipe", "manager"]:
+        users = await db.users.find({"is_validated": True, "id": {"$ne": payload["user_id"]}}, {"_id": 0}).to_list(1000)
+        for u in users:
+            notif = {
+                "id": str(uuid.uuid4()),
+                "user_id": u["id"],
+                "type": "message" if not msg.is_mission else "mission",
+                "title": "Nouveau message" if not msg.is_mission else "Nouvelle mission",
+                "content": f"Message dans le groupe {'Équipe' if msg.group_type == 'equipe' else 'Manager'}",
+                "read": False,
+                "link": "/messagerie",
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.notifications.insert_one(notif)
+    
+    return msg_obj
+
+@api_router.get("/messages")
+async def get_messages(
+    group_type: Optional[str] = None,
+    recipient_id: Optional[str] = None,
+    payload: dict = Depends(verify_token)
+):
+    query = {}
+    if group_type:
+        query["group_type"] = group_type
+    
+    if group_type == "private":
+        query["$or"] = [
+            {"sender_id": payload["user_id"], "recipient_id": recipient_id},
+            {"sender_id": recipient_id, "recipient_id": payload["user_id"]}
+        ]
+    
+    messages = await db.messages.find(query, {"_id": 0}).sort("created_at", 1).to_list(1000)
+    return messages
+
+@api_router.post("/messages/{msg_id}/accept-mission")
+async def accept_mission(msg_id: str, payload: dict = Depends(verify_token)):
+    result = await db.messages.update_one(
+        {"id": msg_id, "is_mission": True},
+        {"$set": {"mission_accepted": True}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Mission non trouvée")
+    return {"message": "Mission acceptée. Nous vous remercions de votre coopération et nous vous souhaitons beaucoup de succès dans l'accomplissement de votre mission"}
+
+@api_router.post("/messages/{msg_id}/decline-mission")
+async def decline_mission(msg_id: str, payload: dict = Depends(verify_token)):
+    result = await db.messages.update_one(
+        {"id": msg_id, "is_mission": True},
+        {"$set": {"mission_accepted": False}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Mission non trouvée")
+    return {"message": "Mission déclinée"}
+
+# ==================== SUGGESTIONS ROUTES ====================
+
+@api_router.post("/suggestions")
+async def create_suggestion(sugg: SuggestionCreate, payload: dict = Depends(verify_token)):
+    user = await db.users.find_one({"id": payload["user_id"]}, {"_id": 0})
+    
+    # Get RDV details
+    if sugg.rdv_type == "telephonique":
+        rdv = await db.rdv_telephonique.find_one({"id": sugg.rdv_id}, {"_id": 0})
+    else:
+        rdv = await db.rdv_client.find_one({"id": sugg.rdv_id}, {"_id": 0})
+    
+    if not rdv:
+        raise HTTPException(status_code=404, detail="RDV non trouvé")
+    
+    sugg_obj = Suggestion(
+        from_user_id=payload["user_id"],
+        from_user_name=f"{user['prenom']} {user['nom']}",
+        nom_entreprise=rdv["nom_entreprise"],
+        lieu=rdv["adresse"],
+        date_heure=f"{rdv.get('date_rdv', rdv.get('date'))} à {rdv.get('heure_rdv', rdv.get('heure'))}",
+        **sugg.model_dump()
+    )
+    await db.suggestions.insert_one(sugg_obj.model_dump())
+    
+    # Notify recipients
+    for user_id in sugg.to_user_ids:
+        notif = {
+            "id": str(uuid.uuid4()),
+            "user_id": user_id,
+            "type": "suggestion",
+            "title": "Suggestion de RDV",
+            "content": f"{user['prenom']} {user['nom']} vous propose un rendez-vous client avec {rdv['nom_entreprise']}",
+            "read": False,
+            "link": "/suggestions",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notif)
+    
+    return sugg_obj
+
+@api_router.get("/suggestions")
+async def get_suggestions(payload: dict = Depends(verify_token)):
+    query = {"$or": [
+        {"to_user_ids": payload["user_id"]},
+        {"from_user_id": payload["user_id"]}
+    ]}
+    suggestions = await db.suggestions.find(query, {"_id": 0}).to_list(1000)
+    return suggestions
+
+@api_router.post("/suggestions/{sugg_id}/accept")
+async def accept_suggestion(sugg_id: str, payload: dict = Depends(verify_token)):
+    sugg = await db.suggestions.find_one({"id": sugg_id}, {"_id": 0})
+    if not sugg:
+        raise HTTPException(status_code=404, detail="Suggestion non trouvée")
+    
+    # Get original RDV and copy to new user
+    if sugg["rdv_type"] == "telephonique":
+        rdv = await db.rdv_telephonique.find_one({"id": sugg["rdv_id"]}, {"_id": 0})
+        if rdv:
+            new_rdv = {**rdv, "id": str(uuid.uuid4()), "user_id": payload["user_id"]}
+            await db.rdv_telephonique.insert_one(new_rdv)
+    else:
+        rdv = await db.rdv_client.find_one({"id": sugg["rdv_id"]}, {"_id": 0})
+        if rdv:
+            new_rdv = {**rdv, "id": str(uuid.uuid4()), "user_id": payload["user_id"]}
+            await db.rdv_client.insert_one(new_rdv)
+    
+    await db.suggestions.update_one(
+        {"id": sugg_id},
+        {"$set": {"status": "accepted", "accepted_by": payload["user_id"]}}
+    )
+    
+    return {"message": "Suggestion acceptée, le RDV a été ajouté à votre planning"}
+
+@api_router.post("/suggestions/{sugg_id}/decline")
+async def decline_suggestion(sugg_id: str, payload: dict = Depends(verify_token)):
+    result = await db.suggestions.update_one(
+        {"id": sugg_id},
+        {"$set": {"status": "declined"}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Suggestion non trouvée")
+    return {"message": "Suggestion déclinée"}
+
+# ==================== DOCUMENTS ROUTES ====================
+
+@api_router.post("/documents")
+async def upload_document(
+    category: str = Query(...),
+    title: str = Query(...),
+    user_id: Optional[str] = Query(None),
+    file: UploadFile = File(...),
+    payload: dict = Depends(verify_token)
+):
+    if payload["poste"] != "manager":
+        raise HTTPException(status_code=403, detail="Accès réservé aux managers")
+    
+    content = await file.read()
+    content_b64 = base64.b64encode(content).decode()
+    
+    doc = Document(
+        user_id=user_id,
+        category=category,
+        title=title,
+        filename=file.filename,
+        content=content_b64,
+        uploaded_by=payload["user_id"]
+    )
+    await db.documents.insert_one(doc.model_dump())
+    
+    return {"id": doc.id, "message": "Document uploadé"}
+
+@api_router.get("/documents")
+async def get_documents(
+    category: Optional[str] = None,
+    user_id: Optional[str] = None,
+    payload: dict = Depends(verify_token)
+):
+    query = {}
+    if payload["poste"] != "manager":
+        query["$or"] = [{"user_id": None}, {"user_id": payload["user_id"]}]
+    elif user_id:
+        query["$or"] = [{"user_id": None}, {"user_id": user_id}]
+    
+    if category:
+        query["category"] = category
+    
+    # Exclude content for listing
+    docs = await db.documents.find(query, {"_id": 0, "content": 0}).to_list(1000)
+    return docs
+
+@api_router.get("/documents/{doc_id}")
+async def get_document(doc_id: str, payload: dict = Depends(verify_token)):
+    doc = await db.documents.find_one({"id": doc_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document non trouvé")
+    return doc
+
+@api_router.delete("/documents/{doc_id}")
+async def delete_document(doc_id: str, payload: dict = Depends(verify_token)):
+    if payload["poste"] != "manager":
+        raise HTTPException(status_code=403, detail="Accès réservé aux managers")
+    
+    result = await db.documents.delete_one({"id": doc_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Document non trouvé")
+    return {"message": "Document supprimé"}
+
+# ==================== FORMATIONS ROUTES ====================
+
+@api_router.post("/formations")
+async def create_formation(formation: FormationCreate, payload: dict = Depends(verify_token)):
+    if payload["poste"] != "manager":
+        raise HTTPException(status_code=403, detail="Accès réservé aux managers")
+    
+    form_obj = Formation(**formation.model_dump())
+    await db.formations.insert_one(form_obj.model_dump())
+    
+    # Notify all users
+    users = await db.users.find({"is_validated": True}, {"_id": 0}).to_list(1000)
+    for user in users:
+        notif = {
+            "id": str(uuid.uuid4()),
+            "user_id": user["id"],
+            "type": "formation",
+            "title": "Nouvelle formation",
+            "content": f"Une nouvelle formation est disponible: {formation.title}",
+            "read": False,
+            "link": "/formations",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notif)
+    
+    return form_obj
+
+@api_router.get("/formations")
+async def get_formations(category: Optional[str] = None, payload: dict = Depends(verify_token)):
+    query = {}
+    if category:
+        query["category"] = category
+    
+    formations = await db.formations.find(query, {"_id": 0}).to_list(1000)
+    return formations
+
+@api_router.delete("/formations/{form_id}")
+async def delete_formation(form_id: str, payload: dict = Depends(verify_token)):
+    if payload["poste"] != "manager":
+        raise HTTPException(status_code=403, detail="Accès réservé aux managers")
+    
+    result = await db.formations.delete_one({"id": form_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Formation non trouvée")
+    return {"message": "Formation supprimée"}
+
+# ==================== CLIENTS POTENTIELS ROUTES ====================
+
+@api_router.post("/clients-potentiels")
+async def create_client_potentiel(client: ClientPotentielCreate, payload: dict = Depends(verify_token)):
+    client_obj = ClientPotentiel(added_by=payload["user_id"], **client.model_dump())
+    await db.clients_potentiels.insert_one(client_obj.model_dump())
+    return client_obj
+
+@api_router.get("/clients-potentiels")
+async def get_clients_potentiels(payload: dict = Depends(verify_token)):
+    query = {"$or": [
+        {"added_by": payload["user_id"]},
+        {"shared_with": payload["user_id"]}
+    ]}
+    if payload["poste"] == "manager":
+        query = {}
+    
+    clients = await db.clients_potentiels.find(query, {"_id": 0}).to_list(1000)
+    return clients
+
+@api_router.post("/clients-potentiels/{client_id}/share")
+async def share_client_potentiel(client_id: str, user_ids: List[str], payload: dict = Depends(verify_token)):
+    result = await db.clients_potentiels.update_one(
+        {"id": client_id},
+        {"$addToSet": {"shared_with": {"$each": user_ids}}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Client non trouvé")
+    
+    # Notify users
+    user = await db.users.find_one({"id": payload["user_id"]}, {"_id": 0})
+    for uid in user_ids:
+        notif = {
+            "id": str(uuid.uuid4()),
+            "user_id": uid,
+            "type": "client_potentiel",
+            "title": "Client potentiel partagé",
+            "content": f"{user['prenom']} {user['nom']} a partagé un client potentiel avec vous",
+            "read": False,
+            "link": "/clients-potentiels",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notif)
+    
+    return {"message": "Client partagé"}
+
+@api_router.delete("/clients-potentiels/{client_id}")
+async def delete_client_potentiel(client_id: str, payload: dict = Depends(verify_token)):
+    result = await db.clients_potentiels.delete_one({"id": client_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Client non trouvé")
+    return {"message": "Client supprimé"}
+
+# ==================== NOTIFICATIONS ROUTES ====================
+
+@api_router.get("/notifications")
+async def get_notifications(payload: dict = Depends(verify_token)):
+    notifs = await db.notifications.find(
+        {"user_id": payload["user_id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    return notifs
+
+@api_router.get("/notifications/unread-count")
+async def get_unread_count(payload: dict = Depends(verify_token)):
+    count = await db.notifications.count_documents({"user_id": payload["user_id"], "read": False})
+    return {"count": count}
+
+@api_router.post("/notifications/{notif_id}/read")
+async def mark_notification_read(notif_id: str, payload: dict = Depends(verify_token)):
+    await db.notifications.update_one({"id": notif_id}, {"$set": {"read": True}})
+    return {"message": "Notification marquée comme lue"}
+
+@api_router.post("/notifications/read-all")
+async def mark_all_notifications_read(payload: dict = Depends(verify_token)):
+    await db.notifications.update_many(
+        {"user_id": payload["user_id"]},
+        {"$set": {"read": True}}
+    )
+    return {"message": "Toutes les notifications marquées comme lues"}
+
+# ==================== PERFORMANCES ROUTES ====================
+
+@api_router.get("/performances")
+async def get_performances(
+    user_id: Optional[str] = None,
+    date_start: Optional[str] = None,
+    date_end: Optional[str] = None,
+    payload: dict = Depends(verify_token)
+):
+    query_user = user_id if user_id else payload["user_id"]
+    if payload["poste"] != "manager" and user_id and user_id != payload["user_id"]:
+        raise HTTPException(status_code=403, detail="Accès non autorisé")
+    
+    date_query = {}
+    if date_start and date_end:
+        date_query = {"$gte": date_start, "$lte": date_end}
+    
+    # RDV Téléphoniques
+    tel_query = {"user_id": query_user}
+    if date_query:
+        tel_query["date"] = date_query
+    rdv_tel_total = await db.rdv_telephonique.count_documents(tel_query)
+    rdv_tel_pris = await db.rdv_telephonique.count_documents({**tel_query, "rdv_pris": True})
+    
+    # RDV Clients
+    client_query = {"user_id": query_user}
+    if date_query:
+        client_query["date_rdv"] = date_query
+    rdv_client_total = await db.rdv_client.count_documents(client_query)
+    rdv_client_conclus = await db.rdv_client.count_documents({**client_query, "conclu": True})
+    rdv_client_non_conclus = await db.rdv_client.count_documents({**client_query, "conclu": False})
+    
+    # Calculate revenue (commissions)
+    rdv_conclus = await db.rdv_client.find({**client_query, "conclu": True}, {"_id": 0}).to_list(1000)
+    benefice_brut = 0
+    for rdv in rdv_conclus:
+        montant = rdv.get("montant", 0) or 0
+        service = rdv.get("produit_service", "")
+        if service in ["Standard", "Guest"]:
+            benefice_brut += montant * 0.16
+        elif service in ["Optimisation Starter", "Optimisation Elite"]:
+            benefice_brut += montant * 0.08
+    
+    return {
+        "rdv_telephonique": {
+            "total": rdv_tel_total,
+            "pris": rdv_tel_pris,
+            "non_pris": rdv_tel_total - rdv_tel_pris
+        },
+        "rdv_client": {
+            "total": rdv_client_total,
+            "conclus": rdv_client_conclus,
+            "non_conclus": rdv_client_non_conclus
+        },
+        "benefice": {
+            "brut": round(benefice_brut, 2),
+            "net": round(benefice_brut * 0.8, 2)  # 20% charges
+        }
+    }
+
+@api_router.get("/performances/all")
+async def get_all_performances(
+    date_start: Optional[str] = None,
+    date_end: Optional[str] = None,
+    payload: dict = Depends(verify_token)
+):
+    if payload["poste"] != "manager":
+        raise HTTPException(status_code=403, detail="Accès réservé aux managers")
+    
+    users = await db.users.find({"poste": "commercial", "is_validated": True}, {"_id": 0}).to_list(1000)
+    performances = []
+    
+    for user in users:
+        perf = await get_performances(user["id"], date_start, date_end, payload)
+        performances.append({
+            "user_id": user["id"],
+            "nom": user["nom"],
+            "prenom": user["prenom"],
+            **perf
+        })
+    
+    return performances
+
+# ==================== MISSION TEMPLATES ====================
+
+MISSION_TEMPLATES = [
+    {"category": "prospection_presentiel", "text": "Pouvez-vous prospecter aujourd'hui uniquement en présentiel ?"},
+    {"category": "prospection_telephone", "text": "Pouvez-vous prospecter aujourd'hui par téléphone ?"},
+    {"category": "liste_prospects", "text": "Pouvez-vous m'établir une liste de clients potentiels avec leurs coordonnées précises ?"},
+    {"category": "liste_secteur_service", "text": "Pouvez-vous m'établir une liste de clients potentiels du secteur du service ?"},
+    {"category": "liste_secteur_produits", "text": "Pouvez-vous m'établir une liste de clients potentiels du secteur des produits ?"},
+    {"category": "liste_textile", "text": "Pouvez-vous m'établir une liste de clients potentiels du domaine de la vente textile ?"},
+    {"category": "liste_bureautique", "text": "Pouvez-vous m'établir une liste de clients potentiels du domaine de la bureautique ?"},
+    {"category": "liste_informatique", "text": "Pouvez-vous m'établir une liste de clients potentiels du domaine de l'informatique ?"},
+    {"category": "liste_restauration", "text": "Pouvez-vous m'établir une liste de clients potentiels du domaine de la restauration ?"},
+    {"category": "liste_personnel_maison", "text": "Pouvez-vous m'établir une liste de clients potentiels du domaine du personnel de maison ?"},
+    {"category": "liste_soins_beaute", "text": "Pouvez-vous m'établir une liste de clients potentiels du domaine des soins et beauté ?"},
+    {"category": "liste_divertissement", "text": "Pouvez-vous m'établir une liste de clients potentiels du domaine du divertissement ?"},
+    {"category": "liste_education", "text": "Pouvez-vous m'établir une liste de clients potentiels du domaine de l'éducation ?"},
+    {"category": "liste_administratif", "text": "Pouvez-vous m'établir une liste de clients potentiels du domaine administratif ?"},
+    {"category": "liste_sport", "text": "Pouvez-vous m'établir une liste de clients potentiels du domaine du sport ?"},
+    {"category": "liste_tourisme", "text": "Pouvez-vous m'établir une liste de clients potentiels du domaine du tourisme ?"},
+    {"category": "recruter_commerciaux", "text": "Pouvez-vous recruter de nouveaux commerciaux ?"},
+    {"category": "annonce_commerciaux", "text": "Pouvez-vous mettre une annonce pour de nouveaux commerciaux ?"},
+    {"category": "contacter_commerciaux", "text": "Pouvez-vous contacter les nouveaux commerciaux ?"},
+    {"category": "formation_commerciaux", "text": "Pouvez-vous prendre en charge la formation des nouveaux commerciaux ?"},
+    {"category": "compte_rendu_difficultes", "text": "Pouvez-vous me faire un compte rendu de vos difficultés ?"},
+    {"category": "compte_rendu_facilites", "text": "Pouvez-vous me faire un compte rendu de vos facilités ?"},
+    {"category": "promotion_reseaux", "text": "Pouvez-vous vous occuper de la promotion sur les réseaux ?"},
+    {"category": "accompagner_collegue", "text": "Pouvez-vous accompagner votre collègue dans sa journée de prospect ?"},
+]
+
+@api_router.get("/mission-templates")
+async def get_mission_templates(payload: dict = Depends(verify_token)):
+    return MISSION_TEMPLATES
+
+# ==================== PRODUCTS/SERVICES ====================
+
+PRODUCTS_SERVICES = [
+    {"id": "standard", "name": "Standard", "commission": 0.16},
+    {"id": "guest", "name": "Guest", "commission": 0.16},
+    {"id": "optimisation_starter", "name": "Optimisation Starter", "commission": 0.08},
+    {"id": "optimisation_elite", "name": "Optimisation Elite", "commission": 0.08},
+]
+
+@api_router.get("/products-services")
+async def get_products_services():
+    return PRODUCTS_SERVICES
+
+# ==================== ACTIVITY DOMAINS ====================
+
+DOMAINES_ACTIVITE = [
+    "Textile", "Bureautique", "Informatique", "Restauration",
+    "Personnel de maison", "Soins et beauté", "Divertissement",
+    "Éducation", "Administratif", "Sport", "Tourisme", "Événementiel", "Autre"
+]
+
+@api_router.get("/domaines-activite")
+async def get_domaines_activite():
+    return DOMAINES_ACTIVITE
+
+# ==================== DASHBOARD STATS ====================
+
+@api_router.get("/dashboard/stats")
+async def get_dashboard_stats(payload: dict = Depends(verify_token)):
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    user_id = payload["user_id"]
+    
+    # Today's appointments
+    rdv_today = await db.rdv_client.count_documents({"user_id": user_id, "date_rdv": today})
+    
+    # Pending suggestions
+    pending_suggestions = await db.suggestions.count_documents({
+        "to_user_ids": user_id,
+        "status": "pending"
+    })
+    
+    # Unread messages
+    unread_messages = await db.notifications.count_documents({
+        "user_id": user_id,
+        "type": "message",
+        "read": False
+    })
+    
+    # Today's objective
+    objective = await db.objectifs.find_one({"user_id": user_id, "date": today, "type": "journalier"}, {"_id": 0})
+    
+    return {
+        "rdv_today": rdv_today,
+        "pending_suggestions": pending_suggestions,
+        "unread_messages": unread_messages,
+        "objective": objective
+    }
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -76,13 +1187,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
