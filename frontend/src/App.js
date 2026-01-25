@@ -16,6 +16,7 @@ import ComptesRendusPage from './pages/ComptesRendusPage';
 import DocumentsPage from './pages/DocumentsPage';
 import FormationsPage from './pages/FormationsPage';
 import ClientsPotentielsPage from './pages/ClientsPotentielsPage';
+import JoinVisioPage from './pages/JoinVisioPage';
 
 // Manager Pages
 import ManagerDashboard from './pages/manager/ManagerDashboard';
