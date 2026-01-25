@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { MainLayout } from '../layouts/MainLayout';
 import {
   Calendar, Plus, Search, Edit2, Trash2, Send, Check, X,
-  Building, User, MapPin, Clock, DollarSign
+  Building, User, MapPin, Clock, DollarSign, Video, Link, Copy, ExternalLink, Mail
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -32,8 +32,10 @@ export default function RdvClientPage() {
   const [products, setProducts] = useState([]);
   const [commerciaux, setCommerciaux] = useState([]);
   const [showSuggestModal, setShowSuggestModal] = useState(false);
+  const [showVisioModal, setShowVisioModal] = useState(false);
   const [selectedRdv, setSelectedRdv] = useState(null);
   const [selectedUsers, setSelectedUsers] = useState([]);
+  const [visioInfo, setVisioInfo] = useState(null);
 
   const [formData, setFormData] = useState({
     date_rdv: new Date().toISOString().split('T')[0],
@@ -44,9 +46,11 @@ export default function RdvClientPage() {
     personne_contact: '',
     adresse: '',
     numero: '',
+    email_client: '',
     conclu: false,
     commentaires: '',
     montant: '',
+    is_visio: false,
   });
 
   useEffect(() => {
@@ -121,8 +125,14 @@ export default function RdvClientPage() {
         await api.put(`/rdv-client/${editingRdv.id}`, data);
         toast.success('RDV mis à jour');
       } else {
-        await api.post('/rdv-client', data);
+        const response = await api.post('/rdv-client', data);
         toast.success('RDV créé');
+        
+        // If visio, show the visio link
+        if (data.is_visio && response.data.visio_link) {
+          setVisioInfo(response.data);
+          setShowVisioModal(true);
+        }
       }
       setShowModal(false);
       resetForm();
@@ -162,6 +172,22 @@ export default function RdvClientPage() {
     }
   };
 
+  const handleSendVisioLink = async (rdv) => {
+    try {
+      const response = await api.post(`/rdv-client/${rdv.id}/send-visio-link`);
+      setVisioInfo(response.data);
+      setSelectedRdv(rdv);
+      setShowVisioModal(true);
+    } catch (error) {
+      toast.error('Erreur lors de la récupération du lien');
+    }
+  };
+
+  const copyToClipboard = (text) => {
+    navigator.clipboard.writeText(text);
+    toast.success('Lien copié!');
+  };
+
   const openEdit = (rdv) => {
     setEditingRdv(rdv);
     setFormData({
@@ -173,9 +199,11 @@ export default function RdvClientPage() {
       personne_contact: rdv.personne_contact,
       adresse: rdv.adresse,
       numero: rdv.numero,
+      email_client: rdv.email_client || '',
       conclu: rdv.conclu,
       commentaires: rdv.commentaires,
       montant: rdv.montant || '',
+      is_visio: rdv.is_visio || false,
     });
     setShowModal(true);
   };
@@ -191,9 +219,11 @@ export default function RdvClientPage() {
       personne_contact: '',
       adresse: '',
       numero: '',
+      email_client: '',
       conclu: false,
       commentaires: '',
       montant: '',
+      is_visio: false,
     });
   };
 
@@ -201,6 +231,24 @@ export default function RdvClientPage() {
     rdv.nom_entreprise.toLowerCase().includes(searchTerm.toLowerCase()) ||
     rdv.personne_contact.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const generateEmailContent = (info) => {
+    const rdvInfo = info.rdv_info || info;
+    return `Bonjour ${rdvInfo.contact || rdvInfo.personne_contact},
+
+Vous êtes invité(e) à une réunion en visioconférence avec ${rdvInfo.commercial || 'votre conseiller'}.
+
+📅 Date: ${rdvInfo.date || rdvInfo.date_rdv}
+🕐 Heure: ${rdvInfo.heure || rdvInfo.heure_rdv}
+
+🔗 Rejoindre la réunion:
+${info.visio_link || info.visio_link}
+
+Il vous suffit de cliquer sur le lien ci-dessus à l'heure du rendez-vous.
+
+Cordialement,
+L'équipe SalesFlow Pro`;
+  };
 
   return (
     <MainLayout>
@@ -268,11 +316,23 @@ export default function RdvClientPage() {
             <div className="divide-y divide-slate-100">
               {filteredRdvs.map((rdv) => (
                 <div key={rdv.id} className="whatsapp-item group">
-                  <div className={`avatar ${rdv.conclu ? 'bg-emerald-500' : 'bg-blue-500'}`}>
-                    {rdv.nom_entreprise.substring(0, 2).toUpperCase()}
+                  <div className={`avatar ${rdv.conclu ? 'bg-emerald-500' : rdv.is_visio ? 'bg-purple-500' : 'bg-blue-500'}`}>
+                    {rdv.is_visio ? (
+                      <Video className="w-5 h-5" />
+                    ) : (
+                      rdv.nom_entreprise.substring(0, 2).toUpperCase()
+                    )}
                   </div>
                   <div className="content">
-                    <div className="title">{rdv.nom_entreprise}</div>
+                    <div className="title flex items-center gap-2">
+                      {rdv.nom_entreprise}
+                      {rdv.is_visio && (
+                        <span className="badge bg-purple-100 text-purple-700 text-xs">
+                          <Video className="w-3 h-3 inline mr-1" />
+                          Visio
+                        </span>
+                      )}
+                    </div>
                     <div className="subtitle">
                       {rdv.personne_contact} • {rdv.produit_service}
                     </div>
@@ -285,10 +345,12 @@ export default function RdvClientPage() {
                         <Clock className="w-3 h-3" />
                         {rdv.heure_rdv}
                       </span>
-                      <span className="flex items-center gap-1">
-                        <MapPin className="w-3 h-3" />
-                        {rdv.adresse}
-                      </span>
+                      {!rdv.is_visio && (
+                        <span className="flex items-center gap-1">
+                          <MapPin className="w-3 h-3" />
+                          {rdv.adresse}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -303,6 +365,16 @@ export default function RdvClientPage() {
                       </span>
                     )}
                     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      {rdv.is_visio && (
+                        <button
+                          onClick={() => handleSendVisioLink(rdv)}
+                          className="p-2 hover:bg-purple-50 rounded-lg text-purple-600"
+                          title="Lien Visio"
+                          data-testid={`visio-link-${rdv.id}`}
+                        >
+                          <Link className="w-4 h-4" />
+                        </button>
+                      )}
                       <button
                         onClick={() => { setSelectedRdv(rdv); setShowSuggestModal(true); }}
                         className="p-2 hover:bg-blue-50 rounded-lg text-blue-600"
@@ -346,6 +418,32 @@ export default function RdvClientPage() {
           </DialogHeader>
           
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Type de RDV */}
+            <div className="flex gap-4 p-3 bg-slate-50 rounded-lg">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="rdv_type"
+                  checked={!formData.is_visio}
+                  onChange={() => setFormData({...formData, is_visio: false})}
+                  className="w-4 h-4 text-blue-600"
+                />
+                <MapPin className="w-4 h-4 text-blue-600" />
+                <span className="text-sm font-medium">En présentiel</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="rdv_type"
+                  checked={formData.is_visio}
+                  onChange={() => setFormData({...formData, is_visio: true})}
+                  className="w-4 h-4 text-purple-600"
+                />
+                <Video className="w-4 h-4 text-purple-600" />
+                <span className="text-sm font-medium">En visioconférence</span>
+              </label>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="form-label">Date du RDV</label>
@@ -428,28 +526,51 @@ export default function RdvClientPage() {
               </div>
             </div>
 
-            <div>
-              <label className="form-label">Adresse</label>
-              <input
-                type="text"
-                value={formData.adresse}
-                onChange={(e) => setFormData({...formData, adresse: e.target.value})}
-                className="form-input"
-                required
-                data-testid="form-adresse-client"
-              />
-            </div>
+            {!formData.is_visio ? (
+              <div>
+                <label className="form-label">Adresse</label>
+                <input
+                  type="text"
+                  value={formData.adresse}
+                  onChange={(e) => setFormData({...formData, adresse: e.target.value})}
+                  className="form-input"
+                  required
+                  data-testid="form-adresse-client"
+                />
+              </div>
+            ) : (
+              <div className="p-3 bg-purple-50 rounded-lg border border-purple-100">
+                <p className="text-sm text-purple-700 flex items-center gap-2">
+                  <Video className="w-4 h-4" />
+                  Un lien de visioconférence sera généré automatiquement
+                </p>
+              </div>
+            )}
 
-            <div>
-              <label className="form-label">Numéro de téléphone</label>
-              <input
-                type="tel"
-                value={formData.numero}
-                onChange={(e) => setFormData({...formData, numero: e.target.value})}
-                className="form-input"
-                required
-                data-testid="form-numero-client"
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="form-label">Téléphone</label>
+                <input
+                  type="tel"
+                  value={formData.numero}
+                  onChange={(e) => setFormData({...formData, numero: e.target.value})}
+                  className="form-input"
+                  required
+                  data-testid="form-numero-client"
+                />
+              </div>
+              <div>
+                <label className="form-label">Email client {formData.is_visio && '*'}</label>
+                <input
+                  type="email"
+                  value={formData.email_client}
+                  onChange={(e) => setFormData({...formData, email_client: e.target.value})}
+                  className="form-input"
+                  required={formData.is_visio}
+                  placeholder="Pour envoyer le lien visio"
+                  data-testid="form-email-client"
+                />
+              </div>
             </div>
 
             <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg">
@@ -556,6 +677,113 @@ export default function RdvClientPage() {
               </button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Visio Link Modal */}
+      <Dialog open={showVisioModal} onOpenChange={setShowVisioModal}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Video className="w-5 h-5 text-purple-600" />
+              Lien de visioconférence
+            </DialogTitle>
+          </DialogHeader>
+          
+          {visioInfo && (
+            <div className="space-y-4">
+              {/* RDV Info */}
+              <div className="bg-slate-50 rounded-lg p-4">
+                <h4 className="font-medium text-slate-900 mb-2">Informations du RDV</h4>
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div>
+                    <span className="text-slate-500">Entreprise:</span>
+                    <p className="font-medium">{visioInfo.rdv_info?.entreprise || visioInfo.nom_entreprise}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Contact:</span>
+                    <p className="font-medium">{visioInfo.rdv_info?.contact || visioInfo.personne_contact}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Date:</span>
+                    <p className="font-medium">{visioInfo.rdv_info?.date || visioInfo.date_rdv}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Heure:</span>
+                    <p className="font-medium">{visioInfo.rdv_info?.heure || visioInfo.heure_rdv}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Visio Link */}
+              <div className="bg-purple-50 rounded-lg p-4 border border-purple-100">
+                <label className="text-sm font-medium text-purple-700 mb-2 block">Lien de la réunion</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={visioInfo.visio_link}
+                    readOnly
+                    className="form-input flex-1 bg-white text-sm"
+                  />
+                  <button
+                    onClick={() => copyToClipboard(visioInfo.visio_link)}
+                    className="btn-secondary p-2"
+                    title="Copier"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                  <a
+                    href={visioInfo.visio_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary p-2"
+                    title="Ouvrir"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                  </a>
+                </div>
+              </div>
+
+              {/* Email Template */}
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-2 block">
+                  Message à envoyer au client
+                </label>
+                <textarea
+                  readOnly
+                  value={generateEmailContent(visioInfo)}
+                  className="form-input min-h-[180px] text-sm font-mono"
+                />
+                <div className="flex gap-2 mt-2">
+                  <button
+                    onClick={() => copyToClipboard(generateEmailContent(visioInfo))}
+                    className="btn-secondary flex-1"
+                  >
+                    <Copy className="w-4 h-4" />
+                    Copier le message
+                  </button>
+                  {(visioInfo.rdv_info?.email_client || visioInfo.email_client) && (
+                    <a
+                      href={`mailto:${visioInfo.rdv_info?.email_client || visioInfo.email_client}?subject=Invitation à une visioconférence&body=${encodeURIComponent(generateEmailContent(visioInfo))}`}
+                      className="btn-primary flex-1 justify-center"
+                    >
+                      <Mail className="w-4 h-4" />
+                      Envoyer par email
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  onClick={() => setShowVisioModal(false)}
+                  className="btn-secondary"
+                >
+                  Fermer
+                </button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </MainLayout>
