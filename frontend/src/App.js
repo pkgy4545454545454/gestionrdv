@@ -77,6 +77,7 @@ function AppRoutes() {
     <Routes>
       {/* Public Routes */}
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/visio/:roomId" element={<JoinVisioPage />} />
 
       {/* Role-based redirect from root */}
       <Route path="/" element={<RoleBasedRedirect />} />
