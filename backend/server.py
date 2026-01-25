@@ -135,12 +135,18 @@ class RdvClient(BaseModel):
     personne_contact: str
     adresse: str
     numero: str
+    email_client: Optional[str] = None
     conclu: bool = False
     commentaires: str = ""
     status: str = "pending"  # pending, completed, cancelled, suggested
     suggested_to: Optional[List[str]] = None
     suggested_by: Optional[str] = None
     montant: Optional[float] = None
+    # Visio fields
+    is_visio: bool = False
+    visio_room_id: Optional[str] = None
+    visio_link: Optional[str] = None
+    visio_link_sent: bool = False
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class RdvClientCreate(BaseModel):
@@ -152,9 +158,11 @@ class RdvClientCreate(BaseModel):
     personne_contact: str
     adresse: str
     numero: str
+    email_client: Optional[str] = None
     conclu: bool = False
     commentaires: str = ""
     montant: Optional[float] = None
+    is_visio: bool = False
 
 # Objectifs
 class Objectif(BaseModel):
