@@ -505,6 +505,13 @@ async def delete_rdv_tel(rdv_id: str, payload: dict = Depends(verify_token)):
 async def create_rdv_client(rdv: RdvClientCreate, payload: dict = Depends(verify_token)):
     rdv_dict = rdv.model_dump()
     rdv_obj = RdvClient(user_id=payload["user_id"], **rdv_dict)
+    
+    # Generate visio link if is_visio
+    if rdv.is_visio:
+        room_id = f"salesflow-{rdv_obj.id[:8]}"
+        rdv_obj.visio_room_id = room_id
+        rdv_obj.visio_link = f"https://meet.jit.si/{room_id}"
+    
     await db.rdv_client.insert_one(rdv_obj.model_dump())
     return rdv_obj
 
@@ -533,13 +540,104 @@ async def get_rdv_client(
 
 @api_router.put("/rdv-client/{rdv_id}")
 async def update_rdv_client(rdv_id: str, rdv: RdvClientCreate, payload: dict = Depends(verify_token)):
+    update_data = rdv.model_dump()
+    
+    # Generate visio link if switching to visio
+    if rdv.is_visio:
+        existing = await db.rdv_client.find_one({"id": rdv_id}, {"_id": 0})
+        if existing and not existing.get("visio_room_id"):
+            room_id = f"salesflow-{rdv_id[:8]}"
+            update_data["visio_room_id"] = room_id
+            update_data["visio_link"] = f"https://meet.jit.si/{room_id}"
+    
     result = await db.rdv_client.update_one(
         {"id": rdv_id},
-        {"$set": rdv.model_dump()}
+        {"$set": update_data}
     )
     if result.modified_count == 0:
         raise HTTPException(status_code=404, detail="RDV non trouvé")
     return {"message": "RDV mis à jour"}
+
+# ==================== VISIO ROUTES ====================
+
+class SendVisioLinkRequest(BaseModel):
+    rdv_id: str
+    message: Optional[str] = None
+
+@api_router.post("/rdv-client/{rdv_id}/send-visio-link")
+async def send_visio_link(rdv_id: str, payload: dict = Depends(verify_token)):
+    """Mark visio link as sent (in real app, would send email/SMS)"""
+    rdv = await db.rdv_client.find_one({"id": rdv_id}, {"_id": 0})
+    if not rdv:
+        raise HTTPException(status_code=404, detail="RDV non trouvé")
+    
+    if not rdv.get("is_visio"):
+        raise HTTPException(status_code=400, detail="Ce RDV n'est pas en visio")
+    
+    await db.rdv_client.update_one(
+        {"id": rdv_id},
+        {"$set": {"visio_link_sent": True}}
+    )
+    
+    # Get commercial info
+    user = await db.users.find_one({"id": payload["user_id"]}, {"_id": 0})
+    
+    return {
+        "message": "Lien visio prêt à envoyer",
+        "visio_link": rdv.get("visio_link"),
+        "rdv_info": {
+            "entreprise": rdv.get("nom_entreprise"),
+            "contact": rdv.get("personne_contact"),
+            "date": rdv.get("date_rdv"),
+            "heure": rdv.get("heure_rdv"),
+            "email_client": rdv.get("email_client"),
+            "commercial": f"{user.get('prenom')} {user.get('nom')}"
+        }
+    }
+
+@api_router.get("/rdv-client/{rdv_id}/visio-info")
+async def get_visio_info(rdv_id: str, payload: dict = Depends(verify_token)):
+    """Get visio information for a RDV"""
+    rdv = await db.rdv_client.find_one({"id": rdv_id}, {"_id": 0})
+    if not rdv:
+        raise HTTPException(status_code=404, detail="RDV non trouvé")
+    
+    user = await db.users.find_one({"id": rdv.get("user_id")}, {"_id": 0})
+    
+    return {
+        "is_visio": rdv.get("is_visio", False),
+        "visio_link": rdv.get("visio_link"),
+        "visio_room_id": rdv.get("visio_room_id"),
+        "visio_link_sent": rdv.get("visio_link_sent", False),
+        "rdv_info": {
+            "id": rdv.get("id"),
+            "entreprise": rdv.get("nom_entreprise"),
+            "contact": rdv.get("personne_contact"),
+            "email_client": rdv.get("email_client"),
+            "date": rdv.get("date_rdv"),
+            "heure": rdv.get("heure_rdv"),
+            "produit": rdv.get("produit_service"),
+            "commercial": f"{user.get('prenom', '')} {user.get('nom', '')}" if user else "N/A"
+        }
+    }
+
+# Public endpoint for clients to get meeting info (no auth required)
+@api_router.get("/visio/join/{room_id}")
+async def get_public_visio_info(room_id: str):
+    """Public endpoint for clients to get meeting information"""
+    rdv = await db.rdv_client.find_one({"visio_room_id": room_id}, {"_id": 0})
+    if not rdv:
+        raise HTTPException(status_code=404, detail="Réunion non trouvée")
+    
+    user = await db.users.find_one({"id": rdv.get("user_id")}, {"_id": 0})
+    
+    return {
+        "visio_link": rdv.get("visio_link"),
+        "entreprise": rdv.get("nom_entreprise"),
+        "date": rdv.get("date_rdv"),
+        "heure": rdv.get("heure_rdv"),
+        "commercial": f"{user.get('prenom', '')} {user.get('nom', '')}" if user else "Votre conseiller"
+    }
 
 @api_router.delete("/rdv-client/{rdv_id}")
 async def delete_rdv_client(rdv_id: str, payload: dict = Depends(verify_token)):
