@@ -1,0 +1,10 @@
+{
+  "name": "salesflow-pro-frontend",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "yarn install && yarn build"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
