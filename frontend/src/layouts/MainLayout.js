@@ -190,7 +190,7 @@ export const MainLayout = ({ children }) => {
               <Menu className="w-6 h-6" />
             </button>
             <h1 className="text-xl font-semibold text-slate-900" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              {navItems.find(item => location.pathname === item.path)?.label || 'SalesFlow Pro'}
+              {navItems.find(item => location.pathname === item.path)?.label || 'Titelli Management'}
             </h1>
           </div>
 
