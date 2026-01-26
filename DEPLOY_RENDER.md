@@ -1,43 +1,19 @@
 # Titelli Management - Déploiement Render
 
-## 🔴 SOLUTION POUR L'ERREUR "Cannot find module 'ajv'"
-
-### Méthode 1 : Forcer Node.js 18 (RECOMMANDÉ)
-
-Dans **Render Dashboard** → votre Static Site → **Settings** → **Environment** :
-
-Ajoutez cette variable d'environnement :
-```
-NODE_VERSION=18.20.4
-```
-
-⚠️ **IMPORTANT**: Après avoir ajouté la variable, cliquez sur **"Manual Deploy"** → **"Clear build cache & deploy"**
-
----
-
-### Méthode 2 : Modifier le Build Command
-
-Si la méthode 1 ne fonctionne pas, essayez de modifier le **Build Command** :
-
-```bash
-export NODE_VERSION=18.20.4 && npm install --legacy-peer-deps && npm run build
-```
-
----
-
 ## Configuration Frontend (Static Site)
 
 | Paramètre | Valeur |
 |-----------|--------|
-| Root Directory | `frontend` |
-| Build Command | `npm install --legacy-peer-deps && npm run build` |
-| Publish Directory | `build` |
+| **Root Directory** | `frontend` |
+| **Build Command** | `npm install --legacy-peer-deps && npm run build` |
+| **Publish Directory** | `build` |
 
 ### Variables d'environnement Frontend
 ```
-NODE_VERSION=18.20.4
 REACT_APP_BACKEND_URL=https://votre-backend.onrender.com
 ```
+
+> ⚠️ Remplacez `votre-backend.onrender.com` par l'URL réelle de votre backend Render.
 
 ---
 
@@ -45,10 +21,10 @@ REACT_APP_BACKEND_URL=https://votre-backend.onrender.com
 
 | Paramètre | Valeur |
 |-----------|--------|
-| Root Directory | `backend` |
-| Runtime | Python 3 |
-| Build Command | `pip install -r requirements.txt` |
-| Start Command | `uvicorn server:app --host 0.0.0.0 --port $PORT` |
+| **Root Directory** | `backend` |
+| **Runtime** | Python 3 |
+| **Build Command** | `pip install -r requirements.txt` |
+| **Start Command** | `uvicorn server:app --host 0.0.0.0 --port $PORT` |
 
 ### Variables d'environnement Backend
 ```
@@ -60,7 +36,37 @@ CORS_ORIGINS=*
 
 ---
 
+## Étapes de déploiement
+
+### 1. Déployer le Backend d'abord
+1. Créez un nouveau **Web Service** sur Render
+2. Connectez votre repository GitHub
+3. Configurez selon les paramètres ci-dessus
+4. Attendez que le déploiement soit terminé
+5. **Notez l'URL** du service (ex: `https://titelli-backend.onrender.com`)
+
+### 2. Déployer le Frontend
+1. Créez un nouveau **Static Site** sur Render
+2. Connectez le même repository GitHub
+3. Dans **Environment**, ajoutez :
+   - `REACT_APP_BACKEND_URL` = URL de votre backend (étape 1)
+4. Configurez le **Build Command** et **Publish Directory**
+5. Déployez
+
+---
+
 ## Comptes de test
 
 - **Manager**: bruno@salesflow.ch / bruno123
 - **Commercial**: test.commercial@test.com / test1234
+
+---
+
+## Problème résolu
+
+Le script `scripts/fix-deps.js` corrige automatiquement les conflits de dépendances `ajv` qui causaient l'erreur :
+```
+Error: Cannot find module 'ajv/dist/compile/codegen'
+```
+
+Ce script est exécuté automatiquement lors de l'installation (`postinstall`) et avant le build.
