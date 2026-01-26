@@ -350,7 +350,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-slate-500 text-sm mt-6">
-          © 2024 SalesFlow Pro. Tous droits réservés.
+          © 2024 Titelli Management. Tous droits réservés.
         </p>
       </div>
     </div>
