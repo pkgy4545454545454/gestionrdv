@@ -2,18 +2,20 @@
 const path = require("path");
 
 const webpackConfig = {
-  eslint: {
-    enable: false, // Disable ESLint during build
-  },
   webpack: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
     },
-    configure: (webpackConfig) => {
-      // Disable fork-ts-checker-webpack-plugin to avoid ajv issues
-      webpackConfig.plugins = webpackConfig.plugins.filter(
-        plugin => plugin.constructor.name !== 'ForkTsCheckerWebpackPlugin'
-      );
+    configure: (webpackConfig, { env }) => {
+      // Remove ForkTsCheckerWebpackPlugin to avoid ajv compatibility issues
+      if (env === 'production') {
+        webpackConfig.plugins = webpackConfig.plugins.filter(
+          plugin => {
+            const name = plugin.constructor.name;
+            return name !== 'ForkTsCheckerWebpackPlugin';
+          }
+        );
+      }
       return webpackConfig;
     },
   },
