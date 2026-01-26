@@ -61,8 +61,9 @@
   },
   "scripts": {
     "start": "craco start",
-    "build": "craco build",
-    "test": "craco test"
+    "build": "node scripts/fix-deps.js && craco build",
+    "test": "craco test",
+    "postinstall": "node scripts/fix-deps.js"
   },
   "browserslist": {
     "production": [
