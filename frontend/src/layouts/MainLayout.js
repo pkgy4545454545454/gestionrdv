@@ -7,6 +7,22 @@ import {
   Bell, Menu, X, LogOut, ChevronDown, Settings, Building
 } from 'lucide-react';
 
+// Titelli Logo Component
+const TitelliLogo = ({ className = "w-10 h-10" }) => (
+  <svg className={className} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="50" cy="50" r="45" fill="url(#gradientSidebar)" />
+    <path d="M30 35H70V42H54V70H46V42H30V35Z" fill="white" />
+    <path d="M58 50H70V57H58V50Z" fill="white" opacity="0.8" />
+    <path d="M58 60H66V67H58V60Z" fill="white" opacity="0.6" />
+    <defs>
+      <linearGradient id="gradientSidebar" x1="0" y1="0" x2="100" y2="100">
+        <stop offset="0%" stopColor="#6366F1" />
+        <stop offset="100%" stopColor="#8B5CF6" />
+      </linearGradient>
+    </defs>
+  </svg>
+);
+
 const NotificationDot = () => (
   <span className="relative flex h-2.5 w-2.5">
     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
