@@ -80,15 +80,15 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-2xl mb-4">
-            <Building className="w-8 h-8 text-white" />
+          <div className="inline-flex items-center justify-center mb-4">
+            <TitelliLogo className="w-20 h-20" />
           </div>
           <h1 className="text-3xl font-bold text-slate-900" style={{ fontFamily: 'Manrope, sans-serif' }}>
-            SalesFlow Pro
+            Titelli Management
           </h1>
           <p className="text-slate-600 mt-2">Gestion commerciale intelligente</p>
         </div>
