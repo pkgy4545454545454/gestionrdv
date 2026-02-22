@@ -10,7 +10,7 @@ echo "=== Nettoyage des anciens node_modules ==="
 rm -rf node_modules package-lock.json
 
 echo "=== Installation des dépendances avec Yarn ==="
-yarn install
+yarn install --ignore-engines
 
 echo "=== Build de l'application ==="
 SKIP_PREFLIGHT_CHECK=true yarn build
