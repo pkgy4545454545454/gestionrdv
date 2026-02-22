@@ -48,6 +48,11 @@ const webpackConfig = {
     },
     configure: (webpackConfig) => {
 
+      // Disable fork-ts-checker-webpack-plugin which causes ajv compatibility issues
+      webpackConfig.plugins = webpackConfig.plugins.filter(
+        (plugin) => plugin.constructor.name !== 'ForkTsCheckerWebpackPlugin'
+      );
+
       // Add ignored patterns to reduce watched directories
         webpackConfig.watchOptions = {
           ...webpackConfig.watchOptions,
