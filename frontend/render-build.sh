@@ -1,19 +1,18 @@
 #!/bin/bash
-# Script de build pour Render - Force l'utilisation de Yarn
+# Script de build pour Render - DOIT utiliser Yarn
 
-# Installer yarn si nécessaire
-if ! command -v yarn &> /dev/null; then
-    npm install -g yarn
-fi
+set -e
 
-# Supprimer les anciennes dépendances si elles existent
-rm -rf node_modules
+echo "=== Installation de Yarn ==="
+npm install -g yarn
 
-# Installer avec yarn
-yarn install --frozen-lockfile || yarn install
+echo "=== Nettoyage des anciens node_modules ==="
+rm -rf node_modules package-lock.json
 
-# Supprimer les node_modules imbriqués problématiques
-rm -rf node_modules/fork-ts-checker-webpack-plugin/node_modules
+echo "=== Installation des dépendances avec Yarn ==="
+yarn install
 
-# Build
+echo "=== Build de l'application ==="
 SKIP_PREFLIGHT_CHECK=true yarn build
+
+echo "=== Build terminé avec succès! ==="
