@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 import uuid
 
 class SalesFlowAPITester:
-    def __init__(self, base_url="https://salonpro-scheduler.preview.emergentagent.com"):
+    def __init__(self, base_url="https://titelli-rdv.preview.emergentagent.com"):
         self.base_url = base_url
         self.manager_token = None
         self.commercial_token = None
