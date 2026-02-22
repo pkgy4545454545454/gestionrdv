@@ -64,8 +64,7 @@
   "scripts": {
     "start": "craco start",
     "build": "craco build",
-    "test": "craco test",
-    "postinstall": "find node_modules -path '*/node_modules/ajv-keywords' -type d -exec rm -rf {} + 2>/dev/null; find node_modules -path '*/node_modules/schema-utils' -type d -exec rm -rf {} + 2>/dev/null; exit 0"
+    "test": "craco test"
   },
   "browserslist": {
     "production": [
