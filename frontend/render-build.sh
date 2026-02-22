@@ -1,18 +1,21 @@
 #!/bin/bash
-# Script de build pour Render - DOIT utiliser Yarn
+# Script de build pour Render
 
 set -e
 
-echo "=== Installation de Yarn ==="
+echo "=== Node version ==="
+node --version
+
+echo "=== Installation Yarn ==="
 npm install -g yarn
 
-echo "=== Nettoyage des anciens node_modules ==="
+echo "=== Clean install ==="
 rm -rf node_modules package-lock.json
 
-echo "=== Installation des dépendances avec Yarn ==="
+echo "=== Yarn install ==="
 yarn install --ignore-engines
 
-echo "=== Build de l'application ==="
+echo "=== Build ==="
 SKIP_PREFLIGHT_CHECK=true yarn build
 
-echo "=== Build terminé avec succès! ==="
+echo "=== Done ==="
