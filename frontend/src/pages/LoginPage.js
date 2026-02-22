@@ -1,24 +1,11 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Mail, Lock, User, Phone, MapPin, Building, Calendar, CreditCard, Briefcase } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, User, Phone, MapPin, Calendar, CreditCard } from 'lucide-react';
 import { toast } from 'sonner';
 
-// Titelli Logo Component
-const TitelliLogo = ({ className = "w-12 h-12" }) => (
-  <svg className={className} viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <circle cx="50" cy="50" r="45" fill="url(#gradient)" />
-    <path d="M30 35H70V42H54V70H46V42H30V35Z" fill="white" />
-    <path d="M58 50H70V57H58V50Z" fill="white" opacity="0.8" />
-    <path d="M58 60H66V67H58V60Z" fill="white" opacity="0.6" />
-    <defs>
-      <linearGradient id="gradient" x1="0" y1="0" x2="100" y2="100">
-        <stop offset="0%" stopColor="#6366F1" />
-        <stop offset="100%" stopColor="#8B5CF6" />
-      </linearGradient>
-    </defs>
-  </svg>
-);
+// Logo Titelli - Image
+const LOGO_URL = "https://customer-assets.emergentagent.com/job_salonpro-scheduler/artifacts/fdino6lr_logoorgi.png";
 
 export default function LoginPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -80,27 +67,29 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-black flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center mb-4">
-            <TitelliLogo className="w-20 h-20" />
-          </div>
-          <h1 className="text-3xl font-bold text-slate-900" style={{ fontFamily: 'Manrope, sans-serif' }}>
+          <img 
+            src={LOGO_URL} 
+            alt="Titelli" 
+            className="w-24 h-24 mx-auto mb-4 object-contain"
+          />
+          <h1 className="text-3xl font-bold text-white" style={{ fontFamily: 'Playfair Display, serif' }}>
             Titelli Management
           </h1>
-          <p className="text-slate-600 mt-2">Gestion commerciale intelligente</p>
+          <p className="text-gray-400 mt-2">Gestion commerciale</p>
         </div>
 
         {/* Card */}
-        <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+        <div className="bg-[#111] rounded-2xl border border-[#262626] overflow-hidden">
           {/* Tabs */}
-          <div className="flex border-b border-slate-200">
+          <div className="flex border-b border-[#262626]">
             <button
               onClick={() => setIsLogin(true)}
               className={`flex-1 py-4 text-sm font-semibold transition-colors ${
-                isLogin ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700'
+                isLogin ? 'text-white border-b-2 border-white' : 'text-gray-500 hover:text-gray-300'
               }`}
               data-testid="login-tab"
             >
@@ -109,7 +98,7 @@ export default function LoginPage() {
             <button
               onClick={() => setIsLogin(false)}
               className={`flex-1 py-4 text-sm font-semibold transition-colors ${
-                !isLogin ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700'
+                !isLogin ? 'text-white border-b-2 border-white' : 'text-gray-500 hover:text-gray-300'
               }`}
               data-testid="register-tab"
             >
@@ -122,14 +111,14 @@ export default function LoginPage() {
               /* Login Form */
               <form onSubmit={handleLogin} className="space-y-5">
                 <div>
-                  <label className="form-label">Email</label>
+                  <label className="block text-sm font-medium text-white mb-2">Email</label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
                     <input
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="form-input pl-11"
+                      className="w-full bg-black border border-[#262626] rounded-lg py-3 pl-11 pr-4 text-white placeholder-gray-600 focus:border-gray-500 focus:outline-none"
                       placeholder="votre@email.com"
                       required
                       data-testid="login-email"
@@ -138,14 +127,14 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                  <label className="form-label">Code de connexion</label>
+                  <label className="block text-sm font-medium text-white mb-2">Code de connexion</label>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={code}
                       onChange={(e) => setCode(e.target.value)}
-                      className="form-input pl-11 pr-11"
+                      className="w-full bg-black border border-[#262626] rounded-lg py-3 pl-11 pr-11 text-white placeholder-gray-600 focus:border-gray-500 focus:outline-none"
                       placeholder="Votre code personnel"
                       required
                       data-testid="login-code"
@@ -153,7 +142,7 @@ export default function LoginPage() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300"
                     >
                       {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                     </button>
@@ -163,7 +152,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full btn-primary py-3 justify-center"
+                  className="w-full bg-white text-black py-3 rounded-lg font-semibold hover:bg-gray-200 transition-colors flex items-center justify-center gap-2"
                   data-testid="login-submit"
                 >
                   {loading ? 'Connexion...' : 'Se connecter'}
@@ -174,26 +163,26 @@ export default function LoginPage() {
               <form onSubmit={handleRegister} className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="form-label">Prénom</label>
+                    <label className="block text-sm font-medium text-white mb-2">Prénom</label>
                     <div className="relative">
-                      <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
                       <input
                         type="text"
                         value={registerData.prenom}
                         onChange={(e) => updateRegisterData('prenom', e.target.value)}
-                        className="form-input pl-10 text-sm"
+                        className="w-full bg-black border border-[#262626] rounded-lg py-2.5 pl-10 pr-3 text-white text-sm focus:border-gray-500 focus:outline-none"
                         required
                         data-testid="register-prenom"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="form-label">Nom</label>
+                    <label className="block text-sm font-medium text-white mb-2">Nom</label>
                     <input
                       type="text"
                       value={registerData.nom}
                       onChange={(e) => updateRegisterData('nom', e.target.value)}
-                      className="form-input text-sm"
+                      className="w-full bg-black border border-[#262626] rounded-lg py-2.5 px-3 text-white text-sm focus:border-gray-500 focus:outline-none"
                       required
                       data-testid="register-nom"
                     />
@@ -201,14 +190,14 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                  <label className="form-label">Email</label>
+                  <label className="block text-sm font-medium text-white mb-2">Email</label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
                     <input
                       type="email"
                       value={registerData.email}
                       onChange={(e) => updateRegisterData('email', e.target.value)}
-                      className="form-input pl-10 text-sm"
+                      className="w-full bg-black border border-[#262626] rounded-lg py-2.5 pl-10 pr-3 text-white text-sm focus:border-gray-500 focus:outline-none"
                       required
                       data-testid="register-email"
                     />
@@ -216,14 +205,14 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                  <label className="form-label">Téléphone</label>
+                  <label className="block text-sm font-medium text-white mb-2">Téléphone</label>
                   <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
                     <input
                       type="tel"
                       value={registerData.telephone}
                       onChange={(e) => updateRegisterData('telephone', e.target.value)}
-                      className="form-input pl-10 text-sm"
+                      className="w-full bg-black border border-[#262626] rounded-lg py-2.5 pl-10 pr-3 text-white text-sm focus:border-gray-500 focus:outline-none"
                       required
                       data-testid="register-telephone"
                     />
@@ -231,14 +220,14 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                  <label className="form-label">Adresse</label>
+                  <label className="block text-sm font-medium text-white mb-2">Adresse</label>
                   <div className="relative">
-                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
                     <input
                       type="text"
                       value={registerData.adresse}
                       onChange={(e) => updateRegisterData('adresse', e.target.value)}
-                      className="form-input pl-10 text-sm"
+                      className="w-full bg-black border border-[#262626] rounded-lg py-2.5 pl-10 pr-3 text-white text-sm focus:border-gray-500 focus:outline-none"
                       required
                       data-testid="register-adresse"
                     />
@@ -247,39 +236,36 @@ export default function LoginPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="form-label">Date de naissance</label>
-                    <div className="relative">
-                      <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                      <input
-                        type="date"
-                        value={registerData.date_naissance}
-                        onChange={(e) => updateRegisterData('date_naissance', e.target.value)}
-                        className="form-input pl-10 text-sm"
-                        data-testid="register-dob"
-                      />
-                    </div>
+                    <label className="block text-sm font-medium text-white mb-2">Date de naissance</label>
+                    <input
+                      type="date"
+                      value={registerData.date_naissance}
+                      onChange={(e) => updateRegisterData('date_naissance', e.target.value)}
+                      className="w-full bg-black border border-[#262626] rounded-lg py-2.5 px-3 text-white text-sm focus:border-gray-500 focus:outline-none"
+                      data-testid="register-dob"
+                    />
                   </div>
                   <div>
-                    <label className="form-label">Permis de séjour</label>
+                    <label className="block text-sm font-medium text-white mb-2">Permis de séjour</label>
                     <input
                       type="text"
                       value={registerData.permis_sejour}
                       onChange={(e) => updateRegisterData('permis_sejour', e.target.value)}
-                      className="form-input text-sm"
+                      className="w-full bg-black border border-[#262626] rounded-lg py-2.5 px-3 text-white text-sm focus:border-gray-500 focus:outline-none"
                       data-testid="register-permis"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="form-label">Compte bancaire (IBAN)</label>
+                  <label className="block text-sm font-medium text-white mb-2">Compte bancaire (IBAN)</label>
                   <div className="relative">
-                    <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
                     <input
                       type="text"
                       value={registerData.compte_bancaire}
                       onChange={(e) => updateRegisterData('compte_bancaire', e.target.value)}
-                      className="form-input pl-10 text-sm"
+                      className="w-full bg-black border border-[#262626] rounded-lg py-2.5 pl-10 pr-3 text-white text-sm focus:border-gray-500 focus:outline-none"
                       data-testid="register-iban"
                     />
                   </div>
@@ -287,11 +273,11 @@ export default function LoginPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="form-label">Poste</label>
+                    <label className="block text-sm font-medium text-white mb-2">Poste</label>
                     <select
                       value={registerData.poste}
                       onChange={(e) => updateRegisterData('poste', e.target.value)}
-                      className="form-select text-sm"
+                      className="w-full bg-black border border-[#262626] rounded-lg py-2.5 px-3 text-white text-sm focus:border-gray-500 focus:outline-none"
                       data-testid="register-poste"
                     >
                       <option value="commercial">Commercial</option>
@@ -299,11 +285,11 @@ export default function LoginPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="form-label">Type de contrat</label>
+                    <label className="block text-sm font-medium text-white mb-2">Type de contrat</label>
                     <select
                       value={registerData.type_contrat}
                       onChange={(e) => updateRegisterData('type_contrat', e.target.value)}
-                      className="form-select text-sm"
+                      className="w-full bg-black border border-[#262626] rounded-lg py-2.5 px-3 text-white text-sm focus:border-gray-500 focus:outline-none"
                       data-testid="register-contrat"
                     >
                       <option value="CDI">CDI</option>
@@ -314,14 +300,14 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                  <label className="form-label">Code de connexion personnel</label>
+                  <label className="block text-sm font-medium text-white mb-2">Code de connexion personnel</label>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={registerData.code_connexion}
                       onChange={(e) => updateRegisterData('code_connexion', e.target.value)}
-                      className="form-input pl-10 pr-10 text-sm"
+                      className="w-full bg-black border border-[#262626] rounded-lg py-2.5 pl-10 pr-10 text-white text-sm focus:border-gray-500 focus:outline-none"
                       placeholder="Choisissez un code sécurisé"
                       required
                       data-testid="register-code"
@@ -329,7 +315,7 @@ export default function LoginPage() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -339,7 +325,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full btn-primary py-3 justify-center mt-6"
+                  className="w-full bg-white text-black py-3 rounded-lg font-semibold hover:bg-gray-200 transition-colors mt-6"
                   data-testid="register-submit"
                 >
                   {loading ? 'Inscription...' : "S'inscrire"}
@@ -349,7 +335,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <p className="text-center text-slate-500 text-sm mt-6">
+        <p className="text-center text-gray-600 text-sm mt-6">
           © 2024 Titelli Management. Tous droits réservés.
         </p>
       </div>
