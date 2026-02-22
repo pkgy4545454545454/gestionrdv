@@ -4,6 +4,10 @@ Système de gestion commerciale complet.
 
 ## Déploiement sur Render
 
+### ⚠️ IMPORTANT - Utiliser Yarn obligatoirement
+
+Ce projet DOIT être buildé avec **Yarn** (pas npm). Le fichier `yarn.lock` garantit la compatibilité des dépendances.
+
 ### Backend (FastAPI)
 
 1. Créer un nouveau "Web Service" sur Render
@@ -28,7 +32,7 @@ Système de gestion commerciale complet.
 2. Connecter le repo GitHub
 3. Configuration:
    - **Root Directory**: `frontend`
-   - **Build Command**: `yarn install && SKIP_PREFLIGHT_CHECK=true yarn build`
+   - **Build Command**: `chmod +x render-build.sh && ./render-build.sh`
    - **Publish Directory**: `build`
 
 4. Variables d'environnement:
@@ -37,15 +41,13 @@ Système de gestion commerciale complet.
    SKIP_PREFLIGHT_CHECK=true
    ```
 
-### ⚠️ IMPORTANT - Problèmes npm
+### Alternative - Build Command direct
 
-Si Render utilise npm par défaut et que vous avez des erreurs de dépendances, ajoutez ceci dans les variables d'environnement du frontend :
+Si le script ne fonctionne pas, utilisez ce Build Command :
 
 ```
-NPM_CONFIG_LEGACY_PEER_DEPS=true
+npm install -g yarn && rm -rf node_modules package-lock.json && yarn install && SKIP_PREFLIGHT_CHECK=true yarn build
 ```
-
-Ou forcez l'utilisation de yarn en ajoutant un fichier `.nvmrc` avec le contenu `18` à la racine du projet frontend.
 
 ## Comptes de test
 
