@@ -1,4 +1,4 @@
-# SalesFlow Pro
+# Titelli Management
 
 Système de gestion commerciale complet.
 
@@ -28,13 +28,24 @@ Système de gestion commerciale complet.
 2. Connecter le repo GitHub
 3. Configuration:
    - **Root Directory**: `frontend`
-   - **Build Command**: `yarn install && yarn build`
+   - **Build Command**: `yarn install && SKIP_PREFLIGHT_CHECK=true yarn build`
    - **Publish Directory**: `build`
 
 4. Variables d'environnement:
    ```
    REACT_APP_BACKEND_URL=https://votre-backend.onrender.com
+   SKIP_PREFLIGHT_CHECK=true
    ```
+
+### ⚠️ IMPORTANT - Problèmes npm
+
+Si Render utilise npm par défaut et que vous avez des erreurs de dépendances, ajoutez ceci dans les variables d'environnement du frontend :
+
+```
+NPM_CONFIG_LEGACY_PEER_DEPS=true
+```
+
+Ou forcez l'utilisation de yarn en ajoutant un fichier `.nvmrc` avec le contenu `18` à la racine du projet frontend.
 
 ## Comptes de test
 
