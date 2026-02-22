@@ -64,7 +64,8 @@
   "scripts": {
     "start": "craco start",
     "build": "craco build",
-    "test": "craco test"
+    "test": "craco test",
+    "postinstall": "rm -rf node_modules/fork-ts-checker-webpack-plugin/node_modules node_modules/react-dev-utils/node_modules/fork-ts-checker-webpack-plugin/node_modules 2>/dev/null || true"
   },
   "browserslist": {
     "production": [
