@@ -12,5 +12,8 @@ rm -rf node_modules
 # Installer avec yarn
 yarn install --frozen-lockfile || yarn install
 
+# Supprimer les node_modules imbriqués problématiques
+rm -rf node_modules/fork-ts-checker-webpack-plugin/node_modules
+
 # Build
 SKIP_PREFLIGHT_CHECK=true yarn build
