@@ -65,7 +65,7 @@
     "start": "craco start",
     "build": "craco build",
     "test": "craco test",
-    "postinstall": "rm -rf node_modules/fork-ts-checker-webpack-plugin/node_modules node_modules/react-dev-utils/node_modules/fork-ts-checker-webpack-plugin/node_modules 2>/dev/null || true"
+    "postinstall": "find node_modules -path '*/node_modules/ajv-keywords' -type d -exec rm -rf {} + 2>/dev/null; find node_modules -path '*/node_modules/schema-utils' -type d -exec rm -rf {} + 2>/dev/null; exit 0"
   },
   "browserslist": {
     "production": [
