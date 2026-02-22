@@ -46,7 +46,7 @@ Ce projet DOIT être buildé avec **Yarn** (pas npm). Le fichier `yarn.lock` gar
 Si le script ne fonctionne pas, utilisez ce Build Command :
 
 ```
-npm install -g yarn && rm -rf node_modules package-lock.json && yarn install && SKIP_PREFLIGHT_CHECK=true yarn build
+npm install -g yarn && rm -rf node_modules package-lock.json && yarn install --ignore-engines && SKIP_PREFLIGHT_CHECK=true yarn build
 ```
 
 ## Comptes de test
