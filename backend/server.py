@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Query, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -1283,6 +1283,121 @@ async def get_dashboard_stats(payload: dict = Depends(verify_token)):
         "unread_messages": unread_messages,
         "objective": objective
     }
+
+# ==================== WEBHOOK TITELLI ====================
+
+@api_router.post("/webhook/titelli")
+async def receive_titelli_webhook(request: Request):
+    """Receive webhooks from Titelli"""
+    try:
+        payload = await request.json()
+        
+        event_type = payload.get("event_type")
+        data = payload.get("data", {})
+        secret = payload.get("secret")
+        
+        # Vérifier le secret (optionnel mais recommandé)
+        # if secret != os.environ.get("TITELLI_WEBHOOK_SECRET"):
+        #     raise HTTPException(status_code=401, detail="Invalid secret")
+        
+        if event_type == "enterprise_created":
+            # Créer ou mettre à jour l'entreprise dans SalonPro
+            enterprise_data = {
+                "titelli_id": data.get("enterprise_id"),
+                "business_name": data.get("business_name"),
+                "email": data.get("email"),
+                "phone": data.get("phone"),
+                "category": data.get("category"),
+                "address": data.get("address"),
+                "city": data.get("city"),
+                "logo": data.get("logo"),
+                "cover_image": data.get("cover_image"),
+                "synced_from_titelli": True,
+                "synced_at": datetime.now(timezone.utc).isoformat()
+            }
+            
+            # Vérifier si l'entreprise existe déjà
+            existing = await db.enterprises.find_one({"titelli_id": data.get("enterprise_id")})
+            
+            if existing:
+                await db.enterprises.update_one(
+                    {"titelli_id": data.get("enterprise_id")},
+                    {"$set": enterprise_data}
+                )
+                return {"success": True, "message": "Enterprise updated"}
+            else:
+                enterprise_data["id"] = str(uuid.uuid4())
+                enterprise_data["created_at"] = datetime.now(timezone.utc).isoformat()
+                await db.enterprises.insert_one(enterprise_data)
+                return {"success": True, "message": "Enterprise created"}
+            
+        elif event_type == "appointment_created":
+            # Créer le RDV dans la collection rdv_client
+            rdv_data = {
+                "id": str(uuid.uuid4()),
+                "titelli_id": data.get("appointment_id"),
+                "user_id": data.get("user_id"),
+                "enterprise_id": data.get("enterprise_id"),
+                "date_rdv": data.get("date"),
+                "heure": data.get("time"),
+                "nom_entreprise": data.get("business_name"),
+                "contact": data.get("client_name"),
+                "telephone": data.get("client_phone"),
+                "email_client": data.get("client_email"),
+                "service": data.get("service_name"),
+                "statut": data.get("status", "planifié"),
+                "synced_from_titelli": True,
+                "synced_at": datetime.now(timezone.utc).isoformat(),
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            
+            # Vérifier si le RDV existe déjà
+            existing = await db.rdv_client.find_one({"titelli_id": data.get("appointment_id")})
+            
+            if existing:
+                await db.rdv_client.update_one(
+                    {"titelli_id": data.get("appointment_id")},
+                    {"$set": rdv_data}
+                )
+                return {"success": True, "message": "Appointment updated"}
+            else:
+                await db.rdv_client.insert_one(rdv_data)
+                return {"success": True, "message": "Appointment created"}
+            
+        elif event_type == "service_created":
+            # Créer le service
+            service_data = {
+                "id": str(uuid.uuid4()),
+                "titelli_id": data.get("service_id"),
+                "enterprise_id": data.get("enterprise_id"),
+                "name": data.get("name"),
+                "description": data.get("description"),
+                "price": data.get("price"),
+                "duration": data.get("duration"),
+                "category": data.get("category"),
+                "synced_from_titelli": True,
+                "synced_at": datetime.now(timezone.utc).isoformat(),
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            
+            # Vérifier si le service existe déjà
+            existing = await db.services.find_one({"titelli_id": data.get("service_id")})
+            
+            if existing:
+                await db.services.update_one(
+                    {"titelli_id": data.get("service_id")},
+                    {"$set": service_data}
+                )
+                return {"success": True, "message": "Service updated"}
+            else:
+                await db.services.insert_one(service_data)
+                return {"success": True, "message": "Service created"}
+        
+        return {"success": True, "message": f"Event {event_type} received"}
+        
+    except Exception as e:
+        print(f"Webhook error: {str(e)}")
+        return {"success": False, "error": str(e)}
 
 # Include the router in the main app
 app.include_router(api_router)
