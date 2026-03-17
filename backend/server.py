@@ -1317,19 +1317,58 @@ async def receive_titelli_webhook(request: Request):
             }
             
             # Vérifier si l'entreprise existe déjà
-            existing = await db.enterprises.find_one({"titelli_id": data.get("enterprise_id")})
+            existing_enterprise = await db.enterprises.find_one({"titelli_id": data.get("enterprise_id")})
             
-            if existing:
+            if existing_enterprise:
                 await db.enterprises.update_one(
                     {"titelli_id": data.get("enterprise_id")},
                     {"$set": enterprise_data}
                 )
-                return {"success": True, "message": "Enterprise updated"}
             else:
                 enterprise_data["id"] = str(uuid.uuid4())
                 enterprise_data["created_at"] = datetime.now(timezone.utc).isoformat()
                 await db.enterprises.insert_one(enterprise_data)
-                return {"success": True, "message": "Enterprise created"}
+            
+            # CRÉER AUTOMATIQUEMENT LE COMPTE UTILISATEUR (commercial)
+            email = data.get("email")
+            password = data.get("password") or data.get("code_connexion")
+            
+            if email and password:
+                # Vérifier si l'utilisateur existe déjà
+                existing_user = await db.users.find_one({"email": email})
+                
+                if not existing_user:
+                    # Créer le compte utilisateur
+                    user_data = {
+                        "id": str(uuid.uuid4()),
+                        "titelli_id": data.get("enterprise_id"),
+                        "email": email,
+                        "nom": data.get("business_name", ""),
+                        "prenom": data.get("owner_name", ""),
+                        "telephone": data.get("phone", ""),
+                        "adresse": f"{data.get('address', '')} {data.get('city', '')}".strip(),
+                        "poste": "commercial",
+                        "type_contrat": "CDI",
+                        "code_connexion": bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8'),
+                        "is_validated": True,
+                        "synced_from_titelli": True,
+                        "created_at": datetime.now(timezone.utc).isoformat()
+                    }
+                    await db.users.insert_one(user_data)
+                    return {"success": True, "message": "Enterprise and user account created"}
+                else:
+                    # Mettre à jour le compte existant
+                    await db.users.update_one(
+                        {"email": email},
+                        {"$set": {
+                            "titelli_id": data.get("enterprise_id"),
+                            "synced_from_titelli": True,
+                            "synced_at": datetime.now(timezone.utc).isoformat()
+                        }}
+                    )
+                    return {"success": True, "message": "Enterprise created, user account updated"}
+            
+            return {"success": True, "message": "Enterprise synced (no user credentials provided)"}
             
         elif event_type == "appointment_created":
             # Créer le RDV dans la collection rdv_client
